@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SimplySales Dashboard</title>
+<link rel="manifest" href="data:application/json,{%22name%22:%22SimplySales%22,%22short_name%22:%22SimplySales%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%220c0e14%22,%22theme_color%22:%220084ca%22}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0084ca">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ════════════════════════════════════════
+   SIMPLYSALES DASHBOARD
+   ════════════════════════════════════════ */
+:root {
+  --bg: #0c0e14; --surface: #13161f; --surface2: #1b1f2b; --surface3: #252a38;
+  --border: #262b3a; --border-light: #353b4f;
+  --text: #eaedf2; --text-dim: #8b90a5; --text-muted: #555a70;
+  --st-orange: #eb673a; --st-orange-dim: #eb673a44;
+  --st-blue: #0084ca; --st-blue-dim: #0084ca44;
+  --applied-bar: #eb673a; --applied-bar-light: #eb673a50;
+  --not-applied-bar: #0084ca; --not-applied-bar-light: #0084ca50;
+  --planned-bar: #10b981; --planned-bar-light: #10b98150;
+  --eignungsleihe-bar: #c084fc; --eignungsleihe-bar-light: #c084fc50;
+  --today: #ef4444; --accent: #0084ca; --accent-hover: #006da8;
+  --success: #10b981; --danger: #ef4444; --warning: #f59e42;
+  --won: #10b981; --lost: #ef4444; --open: #f59e42; --radius: 8px;
+}
+html.light {
+  --bg: #f5f6fa; --surface: #ffffff; --surface2: #f0f1f5; --surface3: #e4e6ed;
+  --border: #dde0e8; --border-light: #c8ccd6;
+  --text: #1a1d27; --text-dim: #5c6078; --text-muted: #8b8fa3;
+  --applied-bar-light: #eb673a40; --not-applied-bar-light: #0084ca40;
+  --planned-bar-light: #10b98140; --eignungsleihe-bar-light: #c084fc40;
+  --st-orange-dim: #eb673a22; --st-blue-dim: #0084ca22;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); overflow-x:hidden; transition: background 0.3s, color 0.3s; }
+
+/* ── LAYOUT ── */
+.layout { display:flex; min-height:100vh; }
+.sidebar {
+  width:250px; min-width:250px; background:var(--surface); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; position:sticky; top:0; height:100vh; transition: all 0.25s ease;
+  overflow:hidden;
+}
+.sidebar.collapsed { width:60px; min-width:60px; }
+.sidebar.collapsed .sidebar-brand { display:none; }
+.sidebar.collapsed .nav-section-label { display:none; }
+.sidebar.collapsed .nav-item span:not(.nav-icon) { display:none; }
+.sidebar.collapsed .nav-item { justify-content:center; padding:10px; }
+.sidebar.collapsed .nav-icon { width:auto; margin:0; font-size:18px; }
+.sidebar.collapsed .nav-badge { display:none; }
+.sidebar.collapsed .nav-divider { margin:8px 6px; }
+.sidebar.collapsed .sidebar-footer span { display:none; }
+.sidebar.collapsed .sidebar-header { justify-content:center; padding:16px 8px; }
+.sidebar.collapsed .logo-svg { height:24px; }
+.sidebar.collapsed .sidebar-nav { padding:8px 6px; }
+.sidebar-header { padding:22px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:14px; }
+.logo-svg { height:32px; width:auto; transition: height 0.2s; }
+html.light .logo-svg .wl { fill: #1a1d27; }
+.sidebar-brand .brand-name { font-size:18px; font-weight:700; letter-spacing:-0.3px; white-space:nowrap; }
+.sidebar-brand .brand-sub { font-size:11px; font-weight:600; color:var(--st-orange); text-transform:uppercase; letter-spacing:1.2px; white-space:nowrap; }
+.sidebar-nav { flex:1; padding:12px 10px; display:flex; flex-direction:column; gap:2px; overflow-y:auto; }
+.nav-section-label { font-size:10px; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.8px; padding:14px 10px 6px; white-space:nowrap; }
+.sidebar-toggle {
+  background:none; border:none; color:var(--text-dim); cursor:pointer;
+  font-size:16px; padding:8px 12px; border-radius:var(--radius);
+  transition:all 0.12s; width:100%; text-align:center;
+  border-top:1px solid var(--border);
+}
+.sidebar-toggle:hover { color:var(--text); background:var(--surface2); }
+.nav-item {
+  display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:var(--radius);
+  font-size:13px; font-weight:500; color:var(--text-dim); cursor:pointer; transition:all 0.12s;
+  border:none; background:none; width:100%; text-align:left;
+}
+.nav-item:hover { background:var(--surface2); color:var(--text); }
+.nav-item.active { background:var(--st-blue-dim); color:var(--st-blue); font-weight:600; }
+.nav-icon { font-size:16px; width:22px; text-align:center; flex-shrink:0; }
+.nav-badge { margin-left:auto; font-size:10px; font-weight:600; background:var(--st-orange-dim); color:var(--st-orange); padding:2px 7px; border-radius:10px; }
+.nav-badge.dim { background:var(--surface3); color:var(--text-muted); }
+.nav-divider { height:1px; background:var(--border); margin:8px 10px; }
+.sidebar-footer { padding:14px 18px; border-top:1px solid var(--border); font-size:11px; color:var(--text-muted); }
+.sidebar-footer span { white-space:nowrap; }
+
+/* ── AUTOCOMPLETE ── */
+.autocomplete-wrapper { position:relative; }
+.autocomplete-list {
+  position:absolute; top:100%; left:0; right:0; z-index:50;
+  background:var(--surface2); border:1px solid var(--border-light);
+  border-radius:0 0 7px 7px; max-height:150px; overflow-y:auto;
+  box-shadow:0 8px 24px rgba(0,0,0,0.3);
+}
+.autocomplete-item {
+  padding:7px 12px; font-size:12px; cursor:pointer; transition:background 0.1s;
+}
+.autocomplete-item:hover, .autocomplete-item.selected { background:var(--surface3); }
+.autocomplete-match { color:var(--st-orange); font-weight:600; }
+
+.main { flex:1; display:flex; flex-direction:column; min-width:0; }
+
+/* ── TOPBAR ── */
+.topbar {
+  padding:14px 28px; border-bottom:1px solid var(--border); background:var(--surface);
+  display:flex; align-items:center; justify-content:space-between; transition: background 0.3s;
+}
+.topbar-title { font-size:18px; font-weight:700; letter-spacing:-0.3px; }
+.topbar-actions { display:flex; gap:8px; align-items:center; }
+
+/* ── BUTTONS ── */
+.btn {
+  font-family:'DM Sans',sans-serif; font-size:12px; font-weight:600;
+  padding:7px 14px; border-radius:var(--radius); border:1px solid var(--border);
+  background:var(--surface2); color:var(--text); cursor:pointer; transition:all 0.12s;
+  display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
+}
+.btn:hover { background:var(--surface3); border-color:var(--border-light); }
+.btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+.btn.primary:hover { background:var(--accent-hover); }
+.btn.orange { background:var(--st-orange); border-color:var(--st-orange); color:#fff; }
+.btn.orange:hover { background:#d45a30; }
+.btn-icon { font-size:14px; }
+
+/* ── THEME TOGGLE ── */
+.theme-toggle {
+  background:none; border:1px solid var(--border); border-radius:var(--radius);
+  padding:6px 10px; cursor:pointer; font-size:16px; color:var(--text);
+  transition:all 0.15s;
+}
+.theme-toggle:hover { background:var(--surface2); }
+
+/* ── PAGES ── */
+.page { display:none; flex:1; flex-direction:column; }
+.page.active { display:flex; }
+
+/* ── DASHBOARD HOME ── */
+.dashboard-home { padding:36px 32px; overflow-y:auto; }
+.greeting { font-size:32px; font-weight:700; margin-bottom:6px; letter-spacing:-0.8px; }
+.greeting-sub { font-size:15px; color:var(--text-dim); margin-bottom:36px; line-height:1.5; }
+.kpi-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:36px; }
+.kpi-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:18px 20px; transition:all 0.15s; }
+.kpi-card:hover { border-color:var(--border-light); }
+.kpi-label { font-size:11px; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px; }
+.kpi-value { font-size:28px; font-weight:700; font-family:'JetBrains Mono',monospace; }
+.kpi-value.orange { color:var(--st-orange); }
+.kpi-value.blue { color:var(--st-blue); }
+.kpi-value.green { color:var(--success); }
+.kpi-value.red { color:var(--danger); }
+
+/* ── ALERTS ── */
+.alert-section { margin-bottom:36px; }
+.alert-section h3 { font-size:16px; font-weight:700; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+.alert-card {
+  background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--warning);
+  border-radius:var(--radius); padding:12px 16px; margin-bottom:8px;
+  display:flex; align-items:center; justify-content:space-between; font-size:13px;
+}
+.alert-card .alert-name { font-weight:600; flex:1; }
+.alert-card .alert-date { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text-dim); margin-left:16px; }
+.alert-card .alert-days { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; color:var(--warning); margin-left:16px; white-space:nowrap; }
+.alert-card.urgent { border-left-color:var(--danger); }
+.alert-card.urgent .alert-days { color:var(--danger); }
+
+/* ── TOOLS GRID ── */
+.section-title { font-size:14px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-dim); margin-bottom:16px; }
+.tools-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; margin-bottom:36px; }
+.tool-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:22px; cursor:pointer; transition:all 0.15s; display:flex; flex-direction:column; gap:8px; }
+.tool-card:hover { border-color:var(--st-blue); transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,0.15); }
+.tool-card.disabled { opacity:0.5; cursor:default; }
+.tool-card.disabled:hover { border-color:var(--border); transform:none; box-shadow:none; }
+.tool-icon { font-size:26px; }
+.tool-title { font-size:14px; font-weight:700; }
+.tool-desc { font-size:12px; color:var(--text-dim); line-height:1.5; }
+.tool-tag { display:inline-block; font-size:10px; font-weight:600; padding:3px 8px; border-radius:6px; align-self:flex-start; }
+.tool-tag.active { background:var(--success); color:#fff; }
+.tool-tag.coming { background:var(--surface3); color:var(--text-muted); }
+
+/* ── STATUS TAGS ── */
+.status-tag { display:inline-block; font-size:10px; font-weight:700; padding:2px 8px; border-radius:4px; text-transform:uppercase; letter-spacing:0.3px; }
+.status-tag.won { background:rgba(16,185,129,0.15); color:var(--won); }
+.status-tag.lost { background:rgba(239,68,68,0.15); color:var(--lost); }
+.status-tag.open { background:rgba(245,158,66,0.15); color:var(--open); }
+.status-tag.applied { background:rgba(235,103,58,0.15); color:var(--st-orange); }
+.status-tag.planned { background:rgba(16,185,129,0.15); color:var(--planned-bar); }
+.status-tag.eignungsleihe { background:rgba(192,132,252,0.15); color:var(--eignungsleihe-bar); }
+
+/* ── ZEITSTRAHL CONTROLS ── */
+.zs-controls { display:flex; gap:10px; padding:12px 24px; flex-wrap:wrap; align-items:center; border-bottom:1px solid var(--border); background:var(--surface); }
+.control-group { display:flex; align-items:center; gap:6px; }
+.control-group label { font-size:11px; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; }
+select, input[type="text"] { font-family:'DM Sans',sans-serif; font-size:12px; padding:5px 10px; background:var(--surface2); color:var(--text); border:1px solid var(--border); border-radius:6px; outline:none; }
+select:hover, input[type="text"]:hover { border-color:var(--accent); }
+select:focus, input[type="text"]:focus { border-color:var(--accent); box-shadow:0 0 0 2px rgba(0,132,202,0.15); }
+input[type="text"]::placeholder { color:var(--text-muted); }
+
+.legend { display:flex; gap:14px; padding:10px 24px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+.legend-item { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text-dim); }
+.legend-swatch { width:16px; height:8px; border-radius:3px; }
+.legend-swatch.phase { opacity:0.45; }
+.stats-bar { display:flex; gap:18px; padding:10px 24px; border-bottom:1px solid var(--border); }
+.stat { font-size:12px; color:var(--text-dim); }
+.stat strong { color:var(--text); font-weight:600; font-family:'JetBrains Mono',monospace; }
+
+/* ── VIEW TOGGLE ── */
+.view-toggle { display:flex; border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+.view-toggle-btn { padding:5px 12px; font-size:11px; font-weight:600; background:var(--surface2); color:var(--text-dim); border:none; cursor:pointer; transition:all 0.12s; font-family:'DM Sans',sans-serif; }
+.view-toggle-btn.active { background:var(--accent); color:#fff; }
+.view-toggle-btn:hover:not(.active) { background:var(--surface3); }
+
+/* ── GANTT ── */
+.gantt-wrapper { flex:1; overflow:auto; position:relative; }
+.gantt-header-row { display:flex; position:sticky; top:0; z-index:10; background:var(--surface); border-bottom:1px solid var(--border); transition: background 0.3s; }
+.gantt-label-col { min-width:250px; max-width:250px; flex-shrink:0; padding:8px 14px; font-size:11px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; border-right:1px solid var(--border); position:sticky; left:0; background:var(--surface); z-index:12; display:flex; align-items:flex-end; transition: background 0.3s; }
+.year-header { text-align:center; font-size:12px; font-weight:700; color:var(--text); padding:3px 0 0; }
+.quarter-header { text-align:center; font-size:10px; color:var(--text-muted); font-family:'JetBrains Mono',monospace; padding:2px 0 5px; border-right:1px solid var(--border); }
+.gantt-row { display:flex; border-bottom:1px solid var(--border); transition:background 0.1s; min-height:36px; }
+.gantt-row:hover { background:rgba(255,255,255,0.02); }
+html.light .gantt-row:hover { background:rgba(0,0,0,0.02); }
+.gantt-row.applied-ja .row-label { border-left:3px solid var(--applied-bar); }
+.gantt-row.applied-nein .row-label { border-left:3px solid var(--not-applied-bar); }
+.gantt-row.applied-geplant .row-label { border-left:3px solid var(--planned-bar); }
+.gantt-row.applied-eignungsleihe .row-label { border-left:3px solid var(--eignungsleihe-bar); }
+.row-label { min-width:250px; max-width:250px; flex-shrink:0; padding:6px 8px 6px 12px; font-size:12px; font-weight:500; border-right:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; position:sticky; left:0; background:var(--bg); z-index:5; cursor:pointer; gap:4px; transition: background 0.3s; }
+.gantt-row:hover .row-label { background:var(--surface); }
+.row-label-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+.row-actions { display:flex; gap:2px; opacity:0; transition:opacity 0.12s; }
+.gantt-row:hover .row-actions { opacity:1; }
+.row-action-btn { background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:12px; padding:2px 4px; border-radius:4px; transition:all 0.1s; }
+.row-action-btn:hover { color:var(--text); background:var(--surface3); }
+.row-action-btn.delete:hover { color:var(--danger); }
+.row-timeline { flex:1; position:relative; min-height:36px; }
+.grid-line { position:absolute; top:0; bottom:0; width:1px; background:var(--border); z-index:0; pointer-events:none; }
+.grid-line.year-line { background:var(--text-muted); opacity:0.2; }
+.today-line { position:absolute; top:0; bottom:0; width:2px; background:var(--today); z-index:4; pointer-events:none; }
+.bar { position:absolute; top:6px; height:22px; border-radius:4px; cursor:pointer; transition:filter 0.12s, transform 0.1s; z-index:2; }
+.bar:hover { filter:brightness(1.3); transform:scaleY(1.15); z-index:3; }
+.bar.bidding { border-radius:4px 0 0 4px; } .bar.active-project { border-radius:0 4px 4px 0; }
+.bar.bidding.no-active { border-radius:4px; } .bar.active-project.no-bidding { border-radius:4px; }
+.applied-ja .bar.bidding { background:var(--applied-bar-light); } .applied-ja .bar.active-project { background:var(--applied-bar); }
+.applied-nein .bar.bidding { background:var(--not-applied-bar-light); } .applied-nein .bar.active-project { background:var(--not-applied-bar); }
+.applied-geplant .bar.bidding { background:var(--planned-bar-light); } .applied-geplant .bar.active-project { background:var(--planned-bar); }
+.applied-eignungsleihe .bar.bidding { background:var(--eignungsleihe-bar-light); } .applied-eignungsleihe .bar.active-project { background:var(--eignungsleihe-bar); }
+.no-data { padding:60px; text-align:center; color:var(--text-muted); font-size:14px; }
+
+/* ── TABLE VIEW ── */
+.table-wrapper { flex:1; overflow:auto; padding:0; }
+.data-table { width:100%; border-collapse:collapse; font-size:12px; }
+.data-table th { position:sticky; top:0; background:var(--surface); padding:10px 12px; text-align:left; font-size:11px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.4px; border-bottom:1px solid var(--border); z-index:2; white-space:nowrap; }
+.data-table td { padding:8px 12px; border-bottom:1px solid var(--border); vertical-align:middle; }
+.data-table tr:hover td { background:var(--surface); }
+.data-table .name-cell { font-weight:600; max-width:250px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.data-table .mono { font-family:'JetBrains Mono',monospace; font-size:11px; }
+.data-table .actions-cell { white-space:nowrap; }
+.data-table .note-preview { font-size:11px; color:var(--text-dim); max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* ── TOOLTIP ── */
+.tooltip { position:fixed; z-index:1000; background:var(--surface2); border:1px solid var(--border-light); border-radius:10px; padding:14px; max-width:380px; box-shadow:0 16px 48px rgba(0,0,0,0.5); pointer-events:none; opacity:0; transition:opacity 0.12s; }
+.tooltip.visible { opacity:1; }
+.tooltip h3 { font-size:13px; font-weight:700; margin-bottom:8px; line-height:1.3; }
+.tooltip-grid { display:grid; grid-template-columns:auto 1fr; gap:3px 10px; }
+.tooltip-label { font-size:10px; color:var(--text-dim); font-weight:600; text-transform:uppercase; letter-spacing:0.3px; }
+.tooltip-value { font-size:11px; font-family:'JetBrains Mono',monospace; }
+.tooltip-badge { display:inline-block; padding:1px 7px; border-radius:4px; font-size:10px; font-weight:600; }
+.tooltip-note { margin-top:8px; padding-top:8px; border-top:1px solid var(--border); font-size:11px; color:var(--text-dim); font-style:italic; line-height:1.4; }
+
+/* ── MODAL ── */
+.modal-overlay { position:fixed; inset:0; z-index:500; background:rgba(0,0,0,0.6); backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; }
+.modal-overlay.visible { display:flex; }
+.modal { background:var(--surface); border:1px solid var(--border-light); border-radius:14px; padding:28px; width:600px; max-width:95vw; max-height:90vh; overflow-y:auto; box-shadow:0 24px 64px rgba(0,0,0,0.5); animation:slideUp 0.2s ease-out; }
+@keyframes slideUp { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+.modal h2 { font-size:18px; font-weight:700; margin-bottom:20px; }
+.modal-close { float:right; background:none; border:none; color:var(--text-dim); font-size:20px; cursor:pointer; padding:4px 8px; border-radius:6px; }
+.modal-close:hover { color:var(--text); background:var(--surface3); }
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.form-group { display:flex; flex-direction:column; gap:4px; }
+.form-group.full { grid-column:1/-1; }
+.form-group label { font-size:11px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.3px; }
+.form-group input, .form-group select, .form-group textarea { font-family:'DM Sans',sans-serif; font-size:13px; padding:8px 12px; background:var(--surface2); color:var(--text); border:1px solid var(--border); border-radius:7px; outline:none; width:100%; }
+.form-group textarea { resize:vertical; min-height:60px; }
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color:var(--accent); box-shadow:0 0 0 2px rgba(0,132,202,0.15); }
+.form-group input[type="date"] { color-scheme:dark; }
+html.light .form-group input[type="date"] { color-scheme:light; }
+.form-actions { display:flex; gap:10px; margin-top:20px; justify-content:flex-end; }
+
+/* ── TOAST ── */
+.toast-container { position:fixed; bottom:24px; right:24px; z-index:2000; display:flex; flex-direction:column; gap:8px; }
+.toast { background:var(--surface2); border:1px solid var(--border-light); border-radius:8px; padding:10px 16px; font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,0.4); animation:slideUp 0.2s ease-out; display:flex; align-items:center; gap:8px; }
+.toast.success { border-left:3px solid var(--success); }
+.toast.error { border-left:3px solid var(--danger); }
+.hidden-file { display:none; }
+
+@media (max-width:900px) {
+  .sidebar { display:none; }
+  .gantt-label-col, .row-label { min-width:160px; max-width:160px; }
+  .form-grid { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- ═══ SIDEBAR ═══ -->
+  <div class="sidebar">
+    <div class="sidebar-header" style="justify-content:center">
+      <svg class="logo-svg" style="height:38px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 47.745 5.942"><defs><style>.wl{fill:#fff}</style></defs><g><path class="wl" d="m.216,5.942h.522l3.511-3.235c.045-.042.08-.085.102-.131.025-.049.038-.1.038-.154.002-.105-.039-.204-.125-.295-.084-.093-.178-.141-.28-.145-.103-.004-.201.036-.292.121l-.878.808c-.136.124-.279.216-.43.275-.151.059-.301.085-.452.076-.15-.007-.299-.046-.444-.118-.146-.071-.281-.175-.405-.311l-.016-.017c-.125-.135-.217-.278-.276-.429-.059-.151-.085-.301-.078-.45.006-.15.044-.297.116-.443.071-.146.175-.28.311-.405l1.187-1.088H.216c-.119,0-.216.097-.216.216v5.51c0,.119.097.216.216.216Z"/><polygon class="wl" points="1.949 5.942 3.899 5.942 3.005 4.97 1.949 5.942"/><path class="wl" d="m5.726,0h-2.206l-1.82,1.69c-.093.085-.14.18-.141.285-.002.105.039.205.125.296.084.093.178.141.28.144.103.005.201-.035.292-.121l.878-.807c.136-.125.279-.216.43-.275s.301-.085.452-.077c.151.008.3.049.448.123.149.074.287.182.417.323.125.136.217.279.276.43.059.151.085.301.078.45-.006.149-.044.297-.116.443-.071.145-.175.28-.311.404l-1.195,1.1,1.411,1.533h.701c.119,0,.216-.097.216-.216V.216c0-.119-.097-.216-.216-.216Z"/><path class="wl" d="m35.265,1.029c0-.056.016-.101.048-.133.032-.032.076-.048.133-.048h3.14c.056,0,.101.016.133.048.032.032.048.077.048.133v.483c0,.056-.016.101-.048.133-.032.032-.077.048-.133.048h-2.476v2.542h2.476c.056,0,.101.016.133.048.032.032.048.076.048.133v.483c0,.056-.016.101-.048.133-.032.032-.077.048-.133.048h-3.14c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133V1.029Z"/><path class="wl" d="m36.593,3.384c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133v-.483c0-.056.016-.101.048-.133.032-.032.076-.048.133-.048h1.757c.056,0,.101.016.133.048.032.032.048.077.048.133v.483c0,.056-.016.101-.048.133s-.076.048-.133.048h-1.757Z"/><path class="wl" d="m8.772,3.39c-.189,0-.361-.03-.516-.091-.155-.06-.287-.146-.396-.257-.109-.111-.193-.244-.254-.399-.06-.155-.091-.327-.091-.516v-.024c0-.189.03-.361.091-.516.06-.155.145-.287.254-.396s.241-.193.396-.254c.155-.06.327-.091.516-.091h2.186c.056,0,.101.016.133.048.032.032.048.077.048.133v.483c0,.056-.016.101-.048.133-.032.032-.077.048-.133.048h-2.18c-.129,0-.231.039-.305.118-.075.079-.112.182-.112.311s.037.231.112.305c.074.075.176.112.305.112h1.226c.189,0,.361.03.516.091.155.06.287.146.396.257s.193.246.254.405c.06.159.091.337.091.534,0,.189-.03.361-.091.516-.06.155-.145.287-.254.396s-.241.193-.396.254c-.155.06-.327.091-.516.091h-2.186c-.057,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133v-.483c0-.056.016-.101.048-.133s.076-.048.133-.048h2.18c.129,0,.23-.039.305-.118.075-.078.112-.182.112-.311s-.037-.23-.112-.305c-.075-.074-.176-.112-.305-.112h-1.226Z"/><path class="wl" d="m11.984,1.029c0-.056.016-.101.048-.133s.076-.048.133-.048h.483c.056,0,.101.016.133.048.032.032.048.077.048.133v3.871c0,.056-.016.101-.048.133-.032.032-.077.048-.133.048h-.483c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133V1.029Z"/><path class="wl" d="m14.522,1.814v3.086c0,.056-.016.101-.048.133-.032.032-.077.048-.133.048h-.483c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133V1.029c0-.056.016-.101.048-.133s.076-.048.133-.048h.93c.076,0,.135.032.175.097l1.214,1.866,1.202-1.866c.04-.064.099-.097.175-.097h.93c.056,0,.101.016.133.048.032.032.048.077.048.133v3.871c0,.056-.016.101-.048.133-.032.032-.076.048-.133.048h-.483c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133V1.814l-1.522,2.379c-.024.044-.064.066-.121.066-.052,0-.093-.022-.121-.066l-1.534-2.379Z"/><path class="wl" d="m20.841,3.384c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133v-.483c0-.056.016-.101.048-.133.032-.032.076-.048.133-.048h1.238c.129,0,.23-.039.305-.118.075-.079.112-.182.112-.311s-.037-.23-.112-.305-.176-.112-.305-.112h-1.721v3.207c0,.056-.016.101-.048.133-.032.032-.077.048-.133.048h-.483c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133V1.029c0-.056.016-.101.048-.133s.076-.048.133-.048h2.391c.189,0,.361.03.516.091.155.06.287.146.396.257.109.111.193.246.254.405.06.159.091.335.091.528,0,.189-.03.361-.091.516-.06.155-.145.287-.254.396s-.241.193-.396.254c-.155.06-.327.091-.516.091h-1.244Z"/><path class="wl" d="m24.733.847c.056,0,.101.016.133.048.032.032.048.077.048.133v3.207h1.632c.056,0,.101.016.133.048.032.032.048.076.048.133v.483c0,.056-.016.101-.048.133-.032.032-.076.048-.133.048h-2.296c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133V1.029c0-.056.016-.101.048-.133s.076-.048.133-.048h.483Z"/><path class="wl" d="m28.42,4.899c0,.056-.016.101-.048.133-.032.032-.077.048-.133.048h-.483c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133v-1.787l-1.655-1.896c-.097-.113-.123-.199-.1-.269.032-.096.12-.1.269-.1h.519c.032,0,.066-.003.103.011.036.014.064.045.085.073l1.57,1.8c.036.04.054.109.054.205v1.963Zm-.127-2.639c-.036-.044-.054-.091-.054-.139s.018-.095.054-.139l.912-1.051c.02-.028.058-.059.094-.073.036-.014.061-.012.093-.012h.519c.149,0,.239.033.269.1s-.003.156-.1.269l-1.135,1.298c-.069.077-.141.115-.217.115s-.149-.038-.217-.115l-.217-.254Z"/><path class="wl" d="m32.482,5.081c-.056,0-.102-.016-.136-.048-.034-.032-.051-.076-.051-.133V1.693h-1.504c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133v-.483c0-.056.016-.101.048-.133.032-.032.076-.048.133-.048h3.859c.056,0,.101.016.133.048.032.032.048.077.048.133v.483c0,.056-.016.101-.048.133-.032.032-.077.048-.133.048h-1.504v3.207c0,.056-.016.101-.048.133-.032.032-.076.048-.133.048h-.483Z"/><path class="wl" d="m40.731,3.384c-.189,0-.361-.03-.516-.091-.155-.06-.287-.145-.396-.254s-.193-.241-.254-.396c-.06-.155-.091-.327-.091-.516v-.024c0-.189.03-.361.091-.516.06-.155.145-.287.254-.396s.241-.193.396-.254c.155-.06.327-.091.516-.091h2.186c.056,0,.101.016.133.048.032.032.048.077.048.133v.483c0,.056-.016.101-.048.133-.032.032-.077.048-.133.048h-2.18c-.129,0-.23.039-.305.118-.075.079-.112.182-.112.311s.037.231.112.305c.075.075.176.112.305.112h1.226c.189,0,.361.03.516.091.155.06.287.146.396.257s.193.246.254.405c.06.159.091.337.091.534,0,.189-.03.361-.091.516-.06.155-.145.287-.254.396s-.241.193-.396.254c-.155.06-.327.091-.516.091h-2.186c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133v-.483c0-.056.016-.101.048-.133.032-.032.076-.048.133-.048h2.18c.129,0,.23-.039.305-.118.074-.078.112-.182.112-.311s-.037-.231-.112-.308c-.075-.076-.176-.115-.305-.115h-1.226Z"/><path class="wl" d="m45.396,5.081c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133V1.693h-1.51c-.056,0-.101-.016-.133-.048-.032-.032-.048-.076-.048-.133v-.483c0-.056.016-.101.048-.133.032-.032.076-.048.133-.048h3.859c.056,0,.101.016.133.048.032.032.048.077.048.133v.483c0-.056-.016.101-.048.133-.032.032-.077.048-.133.048h-1.504v3.207c0-.056-.016.101-.048.133-.032.032-.076.048-.133.048h-.483Z"/></g></svg>
+    </div>
+    <div class="sidebar-nav">
+      <div class="nav-section-label">Navigation</div>
+      <button class="nav-item active" data-page="home" onclick="showPage('home')"><span class="nav-icon">🏠</span> <span>Übersicht</span></button>
+      <div class="nav-section-label">Tools</div>
+      <button class="nav-item" data-page="zeitstrahl" onclick="showPage('zeitstrahl')"><span class="nav-icon">📊</span> <span>Zeitstrahl</span> <span class="nav-badge" id="navBadge">0</span></button>
+      <button class="nav-item" data-page="fristen" onclick="showPage('fristen')"><span class="nav-icon">🔔</span> <span>Fristen-Alarm</span> <span class="nav-badge" id="fristenBadge" style="background:rgba(239,68,68,0.2);color:var(--danger)">0</span></button>
+      <button class="nav-item" data-page="coming" onclick="showPage('coming')" style="opacity:0.5"><span class="nav-icon">📈</span> <span>Pipeline Analytics</span> <span class="nav-badge dim">Bald</span></button>
+      <button class="nav-item" data-page="coming" onclick="showPage('coming')" style="opacity:0.5"><span class="nav-icon">🧭</span> <span>CompetitionNav</span> <span class="nav-badge dim">Bald</span></button>
+      <div class="nav-divider"></div>
+      <div class="nav-section-label">Quick Links</div>
+      <a class="nav-item" href="https://simplytestoffice.sharepoint.com/sites/Sales/Shared%20Documents/Forms/AllItems.aspx" target="_blank" style="text-decoration:none"><span class="nav-icon">📁</span> <span>SharePoint Sales</span></a>
+      <a class="nav-item" href="https://simplytest.pipedrive.com/pipeline/3/user/everyone" target="_blank" style="text-decoration:none"><span class="nav-icon">🔗</span> <span>Pipedrive Deals</span></a>
+    </div>
+    <button class="sidebar-toggle" onclick="toggleSidebar()" id="sidebarToggle" title="Sidebar ein-/ausklappen">◀</button>
+    <div class="sidebar-footer"><span>SimplyTest © 2025</span></div>
+  </div>
+
+  <!-- ═══ MAIN ═══ -->
+  <div class="main">
+    <!-- HOME -->
+    <div class="page active" id="page-home">
+      <div class="topbar">
+        <div class="topbar-title">Übersicht</div>
+        <div class="topbar-actions">
+          <button class="btn" onclick="document.getElementById('importFile').click()"><span class="btn-icon">📂</span> Excel importieren</button>
+          <button class="btn" onclick="exportExcel()"><span class="btn-icon">💾</span> Excel exportieren</button>
+          <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn" title="Theme wechseln">🌙</button>
+        </div>
+      </div>
+      <div class="dashboard-home">
+        <div class="greeting" id="greeting">SimplySales Dashboard</div>
+        <div class="greeting-sub" id="greetingSub">Guten Abend! Deine Ausschreibungs-Übersicht auf einen Blick.</div>
+        <div class="kpi-row" id="kpiRow"></div>
+        <div id="alertSection"></div>
+        <div class="section-title">Tools</div>
+        <div class="tools-grid">
+          <div class="tool-card" onclick="showPage('zeitstrahl')"><div class="tool-icon">📊</div><div class="tool-title">Ausschreibungs-Zeitstrahl</div><div class="tool-desc">Gantt-Diagramm mit Filtern, Suche, Tabellenansicht und interaktiver Timeline.</div><div class="tool-tag active">Aktiv</div></div>
+          <div class="tool-card" onclick="showPage('coming')"><div class="tool-icon">🧭</div><div class="tool-title">CompetitionNav</div><div class="tool-desc">Wettbewerberanalyse: Wer gewinnt welche Ausschreibungen? Marktübersicht und Konkurrenz-Tracking.</div><div class="tool-tag coming">In Planung</div></div>
+          <div class="tool-card disabled"><div class="tool-icon">📈</div><div class="tool-title">Pipeline Analytics</div><div class="tool-desc">Erfolgsquoten, Volumina und Trends.</div><div class="tool-tag coming">In Planung</div></div>
+          <div class="tool-card" onclick="showPage('fristen')"><div class="tool-icon">🔔</div><div class="tool-title">Fristen-Alarm</div><div class="tool-desc">Übersicht aller Ausschreibungen die bald auslaufen. Filterbar nach Zeitraum.</div><div class="tool-tag active">Aktiv</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ZEITSTRAHL -->
+    <div class="page" id="page-zeitstrahl">
+      <div class="topbar">
+        <div class="topbar-title">Ausschreibungs-Zeitstrahl</div>
+        <div class="topbar-actions">
+          <div class="view-toggle"><button class="view-toggle-btn active" onclick="setView('gantt',this)">Gantt</button><button class="view-toggle-btn" onclick="setView('table',this)">Tabelle</button></div>
+          <button class="btn orange" onclick="openAddModal()"><span class="btn-icon">＋</span> Neue Ausschreibung</button>
+          <button class="btn" onclick="exportExcel()"><span class="btn-icon">💾</span> Exportieren</button>
+          <button class="theme-toggle" onclick="toggleTheme()" title="Theme wechseln">🌙</button>
+        </div>
+      </div>
+      <div class="zs-controls">
+        <div class="control-group"><label>Status</label><select id="filterApplied"><option value="all">Alle</option><option value="Ja">Beworben</option><option value="Nein">Nicht beworben</option><option value="Als Eignungsleihe">Eignungsleihe</option><option value="Geplant">Geplant</option></select></div>
+        <div class="control-group"><label>Verfahren</label><select id="filterType"><option value="all">Alle</option></select></div>
+        <div class="control-group"><label>Ergebnis</label><select id="filterResult"><option value="all">Alle</option><option value="Gewonnen">Gewonnen</option><option value="Verloren">Verloren</option><option value="Offen">Offen</option></select></div>
+        <div class="control-group"><label>Gewinner</label><select id="filterWinner"><option value="all">Alle</option></select></div>
+        <div class="control-group"><label>Suche</label><input type="text" id="searchInput" placeholder="Projektname…" style="width:150px"></div>
+        <div class="control-group"><label>Sortierung</label><select id="sortBy"><option value="startDate">Projektstart</option><option value="publishDate">Veröffentlichung</option><option value="endDate">Projektende</option><option value="name">Name (A-Z)</option><option value="duration">Dauer</option></select></div>
+        <div class="control-group"><label>Zeitraum</label><select id="zoomLevel"><option value="full">Gesamt</option><option value="2024-2031" selected>2024–2031</option><option value="2025-2028">2025–2028</option><option value="2025-2027">2025–2027</option></select></div>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--applied-bar)"></div>Beworben</div>
+        <div class="legend-item"><div class="legend-swatch phase" style="background:var(--applied-bar)"></div>Ausschreibungsphase</div>
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--not-applied-bar)"></div>Nicht beworben</div>
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--planned-bar)"></div>Geplant</div>
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--eignungsleihe-bar)"></div>Eignungsleihe</div>
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--today);width:2px;height:14px;border-radius:1px"></div>Heute</div>
+      </div>
+      <div class="stats-bar" id="statsBar"></div>
+      <div class="gantt-wrapper" id="ganttWrapper">
+        <div class="gantt-header-row" id="ganttHeader"></div>
+        <div id="ganttContainer"></div>
+      </div>
+      <div class="table-wrapper" id="tableWrapper" style="display:none"><table class="data-table" id="dataTable"></table></div>
+    </div>
+
+    <!-- COMING SOON -->
+    <div class="page" id="page-coming" style="align-items:center;justify-content:center;padding:60px">
+      <div style="text-align:center">
+        <div style="font-size:48px;margin-bottom:16px">🚧</div>
+        <h2 style="font-size:24px;margin-bottom:8px">Kommt bald</h2>
+        <p style="color:var(--text-dim);max-width:400px;line-height:1.6;margin-bottom:8px">Dieses Tool ist noch in Entwicklung. Schau bald wieder vorbei!</p>
+        <p style="color:var(--st-orange);font-weight:600;font-size:14px;margin-bottom:24px">Grüße euer Werkstudent Nic ✌️</p>
+        <button class="btn primary" onclick="showPage('home')">← Zurück zur Übersicht</button>
+      </div>
+    </div>
+
+    <!-- FRISTEN-ALARM -->
+    <div class="page" id="page-fristen">
+      <div class="topbar">
+        <div class="topbar-title">🔔 Fristen-Alarm</div>
+        <div class="topbar-actions">
+          <div class="control-group"><label>Zeitraum</label>
+            <select id="fristenRange" onchange="renderFristen()">
+              <option value="90">Nächste 3 Monate</option>
+              <option value="180" selected>Nächste 6 Monate</option>
+              <option value="365">Nächstes Jahr</option>
+              <option value="9999">Alle</option>
+            </select>
+          </div>
+          <button class="theme-toggle" onclick="toggleTheme()" title="Theme wechseln">🌙</button>
+        </div>
+      </div>
+      <div class="dashboard-home" id="fristenContent"></div>
+    </div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+<input type="file" class="hidden-file" id="importFile" accept=".xlsx,.xls" onchange="handleImport(event)">
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">&times;</button>
+    <h2 id="modalTitle">Neue Ausschreibung hinzufügen</h2>
+    <div class="form-grid">
+      <div class="form-group full"><label>Projektname *</label><input type="text" id="fName" placeholder="z.B. BAMF Testmanagement Los 3"></div>
+      <div class="form-group"><label>Status (Beworben?)</label><select id="fApplied"><option value="Ja">Beworben (Ja)</option><option value="Nein" selected>Nicht beworben (Nein)</option><option value="Als Eignungsleihe">Als Eignungsleihe</option><option value="Geplant">Geplant</option></select></div>
+      <div class="form-group"><label>Ergebnis</label><select id="fResult"><option value="Offen" selected>Offen</option><option value="Gewonnen">Gewonnen</option><option value="Verloren">Verloren</option></select></div>
+      <div class="form-group autocomplete-wrapper"><label>Gewinner</label><input type="text" id="fWinner" placeholder="z.B. Capgemini, msg systems" autocomplete="off" oninput="showSuggestions(this,'winnerSuggest')" onfocus="showSuggestions(this,'winnerSuggest')" onblur="setTimeout(()=>hideSuggestions('winnerSuggest'),200)"><div class="autocomplete-list" id="winnerSuggest" style="display:none"></div></div>
+      <div class="form-group"><label>Wettbewerbsart</label><select id="fType"><option value="">– Keine Angabe –</option><option value="offenes Verfahren">Offenes Verfahren</option><option value="Teilnahmewettbewerb">Teilnahmewettbewerb</option><option value="Rahmenvereinbarung">Rahmenvereinbarung</option></select></div>
+      <div class="form-group"><label>Erstveröffentlichung</label><input type="date" id="fPublish"></div>
+      <div class="form-group"><label>Bekanntmachung</label><input type="date" id="fAnnouncement"></div>
+      <div class="form-group"><label>Projektstart *</label><input type="date" id="fStart"></div>
+      <div class="form-group"><label>Projektende *</label><input type="date" id="fEnd"></div>
+      <div class="form-group"><label>Volumen (Mio €)</label><input type="text" id="fVolume" placeholder="z.B. 1.5"></div>
+      <div class="form-group"><label>Personentage (PT)</label><input type="text" id="fPT" placeholder="z.B. 6930"></div>
+      <div class="form-group"><label>Anzahl Personen</label><input type="text" id="fPersons" placeholder="z.B. 9"></div>
+      <div class="form-group full"><label>Link zum Portal</label><input type="text" id="fLink" placeholder="https://..."></div>
+      <div class="form-group full"><label>Notizen</label><textarea id="fNotes" placeholder="Interne Notizen, Anmerkungen…"></textarea></div>
+    </div>
+    <div class="form-actions"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="modalSaveBtn" onclick="saveProject()">Hinzufügen</button></div>
+  </div>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ══════════════════════════════════════════
+const BUILT_IN=[{name:"Bundesagentur für Arbeit",applied:"Ja",publishDate:"2018-03-01",announcementDate:"",startDate:"2018-10-01",endDate:"2024-12-31",type:"",volume:"",pt:"",persons:"",link:"",result:"Gewonnen",winner:"SimplyTest",notes:""},{name:"BAMF",applied:"Ja",publishDate:"2021-01-01",announcementDate:"",startDate:"2021-06-01",endDate:"2027-12-27",type:"",volume:"",pt:"",persons:"",link:"",result:"Gewonnen",winner:"SimplyTest",notes:""},{name:"DAME",applied:"Ja",publishDate:"2025-05-02",announcementDate:"",startDate:"2026-01-20",endDate:"2030-02-08",type:"offenes Verfahren",volume:"",pt:"6930",persons:"9",link:"",result:"Offen",winner:"",notes:""},{name:"LGL",applied:"Ja",publishDate:"2024-09-24",announcementDate:"2025-01-15",startDate:"2025-01-02",endDate:"2028-01-01",type:"",volume:"0.246",pt:"",persons:"",link:"",result:"Gewonnen",winner:"SimplyTest",notes:""},{name:"PBEAKK",applied:"Ja",publishDate:"2025-07-25",announcementDate:"",startDate:"2025-12-02",endDate:"2029-11-29",type:"Teilnahmewettbewerb",volume:"0.417",pt:"308",persons:"0.7",link:"",result:"Offen",winner:"",notes:""},{name:"KV Sachsen IT Dienstleistungen",applied:"Ja",publishDate:"2025-09-25",announcementDate:"",startDate:"2026-01-29",endDate:"2030-02-02",type:"offenes Verfahren",volume:"1.088",pt:"1600",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"ITZBund Möwe",applied:"Nein",publishDate:"2025-11-28",announcementDate:"",startDate:"2026-09-02",endDate:"2030-09-01",type:"offenes Verfahren",volume:"",pt:"34400",persons:"11",link:"",result:"Offen",winner:"",notes:""},{name:"Fernstrassen Bundesamt Gelie",applied:"Ja",publishDate:"2025-12-16",announcementDate:"",startDate:"2026-09-02",endDate:"2028-08-31",type:"Teilnahmewettbewerb",volume:"0.2",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"GKV Spitzenverband Tester",applied:"Nein",publishDate:"2025-10-01",announcementDate:"",startDate:"2026-01-29",endDate:"2027-01-30",type:"offenes Verfahren",volume:"1.45",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"BMI Acceptance Tests",applied:"Ja",publishDate:"2025-07-09",announcementDate:"",startDate:"2026-01-01",endDate:"2028-10-01",type:"offenes Verfahren",volume:"0.378",pt:"450",persons:"2",link:"",result:"Offen",winner:"",notes:""},{name:"Europäisches Patentamt",applied:"Nein",publishDate:"2025-10-13",announcementDate:"",startDate:"2026-05-01",endDate:"2029-04-30",type:"",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"Stadtwerke München Applikationstests",applied:"Nein",publishDate:"2025-10-14",announcementDate:"",startDate:"2026-03-01",endDate:"2029-02-28",type:"Teilnahmewettbewerb",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"RZF NRW 20 Lose",applied:"Nein",publishDate:"2025-08-14",announcementDate:"",startDate:"2026-01-05",endDate:"2029-12-31",type:"offenes Verfahren",volume:"0.696",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"Rahmenvereinbarung Lasttests",applied:"Nein",publishDate:"2024-01-08",announcementDate:"2024-07-17",startDate:"2024-08-01",endDate:"2028-07-31",type:"offenes Verfahren",volume:"0.225",pt:"",persons:"",link:"",result:"Verloren",winner:"",notes:""},{name:"IT-Dienstleistungen 2025 BITMARCK",applied:"Nein",publishDate:"2025-01-02",announcementDate:"2025-05-09",startDate:"2025-06-01",endDate:"2029-05-30",type:"Teilnahmewettbewerb",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"BA 9. RV-SE",applied:"Nein",publishDate:"2024-03-20",announcementDate:"2024-10-21",startDate:"2024-11-01",endDate:"2031-12-31",type:"Teilnahmewettbewerb",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"Beratung Datenschutz IT-Sicherheit ÖGD-Pakt",applied:"Nein",publishDate:"2023-12-29",announcementDate:"2024-02-28",startDate:"2024-02-19",endDate:"2024-09-30",type:"Teilnahmewettbewerb",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"RV 2024-2028 OZG und E-Government",applied:"Nein",publishDate:"2024-08-28",announcementDate:"",startDate:"2025-01-01",endDate:"2029-01-01",type:"Rahmenvereinbarung",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"RV BITV-Tests und -Beratung (neu)",applied:"Nein",publishDate:"2026-02-03",announcementDate:"2026-03-03",startDate:"2026-03-06",endDate:"2030-01-01",type:"Rahmenvereinbarung",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"RV BITV-Tests, -Schulung und -Beratung (alt)",applied:"Nein",publishDate:"2022-01-10",announcementDate:"2022-04-06",startDate:"2022-05-01",endDate:"2026-03-01",type:"Rahmenvereinbarung",volume:"",pt:"",persons:"",link:"",result:"Gewonnen",winner:"SimplyTest",notes:""},{name:"RV IT-Dienstleistungen 62 Lose",applied:"Nein",publishDate:"2024-07-01",announcementDate:"2025-01-08",startDate:"2025-01-01",endDate:"2029-12-31",type:"Rahmenvereinbarung",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"BAMF Testmanagement Los 3 (Eignungsleihe)",applied:"Als Eignungsleihe",publishDate:"2022-11-25",announcementDate:"2023-05-16",startDate:"2023-06-01",endDate:"2027-06-01",type:"Rahmenvereinbarung",volume:"19.58",pt:"",persons:"",link:"",result:"Gewonnen",winner:"Eviden",notes:""},{name:"BAMF QS Testmanagement Los 1 (Eignungsleihe)",applied:"Als Eignungsleihe",publishDate:"2022-08-23",announcementDate:"2023-03-24",startDate:"2023-04-01",endDate:"2027-03-31",type:"Rahmenvereinbarung",volume:"50.669",pt:"",persons:"",link:"",result:"Gewonnen",winner:"Eviden",notes:""},{name:"IT-Beratungsdienstleistungen digital@M",applied:"Nein",publishDate:"2024-05-06",announcementDate:"2024-07-02",startDate:"2024-07-01",endDate:"2028-06-30",type:"Teilnahmewettbewerb",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"RV IT-Dienstleistungen Einzelaufträge",applied:"Nein",publishDate:"2025-03-06",announcementDate:"2025-12-30",startDate:"2026-01-01",endDate:"2029-08-31",type:"Teilnahmewettbewerb",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"Testautomation TCK",applied:"Nein",publishDate:"2024-08-21",announcementDate:"2025-02-25",startDate:"2025-03-01",endDate:"2028-08-21",type:"Rahmenvereinbarung",volume:"0.8",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"Rahmenvertrag Testdienstleistungen 2023",applied:"Nein",publishDate:"2023-09-05",announcementDate:"2023-12-14",startDate:"2023-12-01",endDate:"2026-11-30",type:"Rahmenvereinbarung",volume:"8.665",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"Tiger_2024",applied:"Nein",publishDate:"2023-12-13",announcementDate:"2024-06-25",startDate:"2024-06-24",endDate:"2028-08-19",type:"Teilnahmewettbewerb",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"RV QS IT-Projekte (TWB)",applied:"Nein",publishDate:"2024-05-17",announcementDate:"2024-09-13",startDate:"2024-11-01",endDate:"2028-10-31",type:"Teilnahmewettbewerb",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"WIBANK Testautomatisierung",applied:"Nein",publishDate:"2025-07-07",announcementDate:"2025-07-08",startDate:"2025-09-01",endDate:"2029-08-31",type:"Teilnahmewettbewerb",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"Bundesdruckerei 24 Lose Testing",applied:"Nein",publishDate:"2024-03-27",announcementDate:"2025-03-04",startDate:"2025-04-01",endDate:"2027-03-31",type:"Teilnahmewettbewerb",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"RV QS IT-Projekte (TWB) 2",applied:"Nein",publishDate:"2024-04-02",announcementDate:"2024-09-13",startDate:"2025-01-01",endDate:"2028-12-31",type:"Teilnahmewettbewerb",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"BIENE Testkoordination SIT",applied:"Nein",publishDate:"2024-09-12",announcementDate:"2024-12-17",startDate:"2025-01-01",endDate:"2026-12-31",type:"Rahmenvereinbarung",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"QS FIU Informationsverbund",applied:"Nein",publishDate:"2023-12-07",announcementDate:"2024-07-08",startDate:"2024-06-01",endDate:"2031-05-31",type:"Rahmenvereinbarung",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"FORTSETZUNG BAMF Testmanagement Los 3",applied:"Geplant",publishDate:"2026-12-01",announcementDate:"",startDate:"2027-05-01",endDate:"2031-05-01",type:"Über Eviden als Eignungsleihe",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""},{name:"FORTSETZUNG BAMF QS Los 1",applied:"Geplant",publishDate:"2026-08-15",announcementDate:"",startDate:"2027-01-15",endDate:"2031-01-15",type:"Über Eviden als Eignungsleihe",volume:"",pt:"",persons:"",link:"",result:"Offen",winner:"",notes:""}];
+
+const SK='simplysales_v2';
+const SUPABASE_URL='https://qdservomufazkdwakvjw.supabase.co';
+const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFkc2Vydm9tdWZhemtkd2Frdmp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUxNDg3MjAsImV4cCI6MjA5MDcyNDcyMH0.Cv6Z3kM2vyCZKSrs_f0OXGgIdqRDHZCM4k4DjTSW1VE';
+const HEADERS={'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY};
+
+let projects=[],filteredProjects=[],timelineStart,timelineEnd,totalDays,editingIndex=-1,currentView='gantt';
+const pD=s=>s?new Date(s+'T00:00:00'):null;
+const fD=d=>d?d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):'–';
+const toISO=d=>{if(!d)return'';if(typeof d==='string')return d;return d.toISOString().split('T')[0]};
+const dB=(a,b)=>a&&b?Math.round((b-a)/864e5):0;
+const mB=(a,b)=>Math.round(dB(a,b)/30.44);
+function gAC(a){const s=(a||'').trim().toLowerCase();return s==='ja'?'applied-ja':s==='geplant'?'applied-geplant':s.includes('eignungsleihe')?'applied-eignungsleihe':'applied-nein'}
+function gAL(a){const s=(a||'').trim().toLowerCase();return s==='ja'?'Beworben':s==='geplant'?'Geplant':s.includes('eignungsleihe')?'Eignungsleihe':'Nicht beworben'}
+function gC(a){const c=gAC(a);return c==='applied-ja'?'var(--applied-bar)':c==='applied-geplant'?'var(--planned-bar)':c==='applied-eignungsleihe'?'var(--eignungsleihe-bar)':'var(--not-applied-bar)'}
+function resultTag(r){const v=(r||'Offen').trim();return v==='Gewonnen'?'<span class="status-tag won">Gewonnen</span>':v==='Verloren'?'<span class="status-tag lost">Verloren</span>':'<span class="status-tag open">Offen</span>'}
+
+// ═══ SUPABASE API ═══
+function mapFromDB(row){return{id:row.id,name:row.name,applied:row.applied||'Nein',result:row.result||'Offen',winner:row.winner||'',publishDate:row.publish_date||'',announcementDate:row.announcement_date||'',startDate:row.start_date||'',endDate:row.end_date||'',type:row.type||'',volume:row.volume||'',pt:row.pt||'',persons:row.persons||'',link:row.link||'',notes:row.notes||''}}
+function mapToDB(p){return{name:p.name,applied:p.applied,result:p.result||'Offen',winner:p.winner||'',publish_date:p.publishDate||null,announcement_date:p.announcementDate||null,start_date:p.startDate||null,end_date:p.endDate||null,type:p.type||'',volume:p.volume||'',pt:p.pt||'',persons:p.persons||'',link:p.link||'',notes:p.notes||''}}
+
+async function dbLoad(){
+  try{
+    const r=await fetch(SUPABASE_URL+'/rest/v1/projects?select=*&order=start_date.asc',{headers:HEADERS});
+    if(!r.ok)throw new Error(r.statusText);
+    const data=await r.json();
+    projects=data.map(mapFromDB);
+    return projects.length>0;
+  }catch(e){console.error('DB load error:',e);toast('Datenbankfehler beim Laden','error');return false}
+}
+
+async function dbInsert(p){
+  try{
+    const r=await fetch(SUPABASE_URL+'/rest/v1/projects',{method:'POST',headers:{...HEADERS,'Prefer':'return=representation'},body:JSON.stringify(mapToDB(p))});
+    if(!r.ok)throw new Error(r.statusText);
+    const data=await r.json();
+    return data[0]?mapFromDB(data[0]):null;
+  }catch(e){console.error('DB insert error:',e);toast('Fehler beim Speichern','error');return null}
+}
+
+async function dbUpdate(id,p){
+  try{
+    const r=await fetch(SUPABASE_URL+'/rest/v1/projects?id=eq.'+id,{method:'PATCH',headers:{...HEADERS,'Prefer':'return=representation'},body:JSON.stringify(mapToDB(p))});
+    if(!r.ok)throw new Error(r.statusText);
+    return true;
+  }catch(e){console.error('DB update error:',e);toast('Fehler beim Aktualisieren','error');return false}
+}
+
+async function dbDelete(id){
+  try{
+    const r=await fetch(SUPABASE_URL+'/rest/v1/projects?id=eq.'+id,{method:'DELETE',headers:HEADERS});
+    if(!r.ok)throw new Error(r.statusText);
+    return true;
+  }catch(e){console.error('DB delete error:',e);toast('Fehler beim Löschen','error');return false}
+}
+
+async function dbSeedBuiltIn(){
+  const rows=BUILT_IN.map(mapToDB);
+  try{
+    const r=await fetch(SUPABASE_URL+'/rest/v1/projects',{method:'POST',headers:{...HEADERS,'Prefer':'return=representation'},body:JSON.stringify(rows)});
+    if(!r.ok)throw new Error(r.statusText);
+    const data=await r.json();
+    projects=data.map(mapFromDB);
+    toast(projects.length+' Projekte in die Datenbank geladen');
+  }catch(e){console.error('Seed error:',e);toast('Fehler beim Seeden','error')}
+}
+
+function toast(m,t='success'){const e=document.createElement('div');e.className=`toast ${t}`;e.innerHTML=`${t==='success'?'✓':'⚠'} ${m}`;document.getElementById('toastContainer').appendChild(e);setTimeout(()=>e.remove(),3500)}
+
+// THEME
+function toggleTheme(){document.documentElement.classList.toggle('light');const isLight=document.documentElement.classList.contains('light');localStorage.setItem('simplysales_theme',isLight?'light':'dark')}
+function loadTheme(){if(localStorage.getItem('simplysales_theme')==='light')document.documentElement.classList.add('light')}
+loadTheme();
+
+// NAV
+function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById('page-'+id).classList.add('active');document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));const m=document.querySelector(`.nav-item[data-page="${id}"]`);if(m)m.classList.add('active');if(id==='home')updateHome();if(id==='zeitstrahl')applyFilters();if(id==='fristen')renderFristen()}
+
+// FRISTEN-ALARM
+function renderFristen(){
+  const days=parseInt(document.getElementById('fristenRange').value);
+  const now=new Date();
+  const alerts=projects.filter(p=>{const e=pD(p.endDate);if(!e)return false;const d=dB(now,e);return d>=0&&d<=days}).sort((a,b)=>pD(a.endDate)-pD(b.endDate));
+  
+  // Update badge
+  const urgentCount=projects.filter(p=>{const e=pD(p.endDate);if(!e)return false;const d=dB(now,e);return d>=0&&d<=180}).length;
+  document.getElementById('fristenBadge').textContent=urgentCount;
+  
+  let h=`<div class="greeting" style="font-size:26px">Fristen-Alarm</div>`;
+  h+=`<div class="greeting-sub" style="margin-bottom:24px">${alerts.length} Ausschreibung${alerts.length!==1?'en':''} lauf${alerts.length!==1?'en':'t'} im gewählten Zeitraum aus.</div>`;
+  
+  if(!alerts.length){h+='<div class="no-data">Keine Ausschreibungen laufen in diesem Zeitraum aus.</div>';document.getElementById('fristenContent').innerHTML=h;return}
+  
+  // Group by urgency
+  const critical=alerts.filter(p=>dB(now,pD(p.endDate))<=30);
+  const warning=alerts.filter(p=>{const d=dB(now,pD(p.endDate));return d>30&&d<=90});
+  const upcoming=alerts.filter(p=>{const d=dB(now,pD(p.endDate));return d>90&&d<=180});
+  const later=alerts.filter(p=>dB(now,pD(p.endDate))>180);
+  
+  function renderGroup(title,emoji,items,borderColor){
+    if(!items.length)return'';
+    let g=`<div class="alert-section"><h3>${emoji} ${title} (${items.length})</h3>`;
+    items.forEach(p=>{
+      const e=pD(p.endDate);const d=dB(now,e);const st=pD(p.startDate);const dur=mB(st,e);
+      const isUrgent=d<=30;
+      g+=`<div class="alert-card" style="border-left-color:${borderColor};cursor:pointer" onclick="showPage('zeitstrahl');setTimeout(()=>{document.getElementById('searchInput').value='${p.name.replace(/'/g,"\\'")}';applyFilters()},100)">`;
+      g+=`<span class="alert-name" style="flex:1">${p.name}</span>`;
+      g+=`<span style="font-size:11px;color:var(--text-dim);margin-left:12px">${gAL(p.applied)}</span>`;
+      g+=`<span class="alert-date" style="margin-left:12px">${fD(e)}</span>`;
+      g+=`<span class="alert-days" style="color:${borderColor};margin-left:12px;min-width:70px;text-align:right">${d} Tage</span>`;
+      g+=`</div>`;
+    });
+    g+='</div>';return g;
+  }
+  
+  h+=renderGroup('Kritisch — unter 30 Tage','🔴',critical,'var(--danger)');
+  h+=renderGroup('Warnung — 1 bis 3 Monate','🟠',warning,'var(--warning)');
+  h+=renderGroup('Vorschau — 3 bis 6 Monate','🟡',upcoming,'#eab308');
+  h+=renderGroup('Später — über 6 Monate','🔵',later,'var(--accent)');
+  
+  // Summary stats
+  h+=`<div class="kpi-row" style="margin-top:24px">
+    <div class="kpi-card"><div class="kpi-label">Kritisch (&lt;30 Tage)</div><div class="kpi-value red">${critical.length}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Warnung (1-3 Mon.)</div><div class="kpi-value orange">${warning.length}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Vorschau (3-6 Mon.)</div><div class="kpi-value" style="color:#eab308">${upcoming.length}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Später (&gt;6 Mon.)</div><div class="kpi-value blue">${later.length}</div></div>
+  </div>`;
+  
+  document.getElementById('fristenContent').innerHTML=h;
+}
+
+// HOME
+function updateHome(){
+  const now=new Date(),t=projects.length;
+  const applied=projects.filter(p=>(p.applied||'').trim().toLowerCase()==='ja').length;
+  const active=projects.filter(p=>{const s=pD(p.startDate),e=pD(p.endDate);return s&&e&&s<=now&&e>=now}).length;
+  const won=projects.filter(p=>(p.result||'')==='Gewonnen').length;
+  const lost=projects.filter(p=>(p.result||'')==='Verloren').length;
+  const planned=projects.filter(p=>(p.applied||'').trim().toLowerCase()==='geplant').length;
+  document.getElementById('kpiRow').innerHTML=`
+    <div class="kpi-card"><div class="kpi-label">Gesamt</div><div class="kpi-value">${t}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Beworben</div><div class="kpi-value orange">${applied}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Laufend</div><div class="kpi-value blue">${active}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Gewonnen</div><div class="kpi-value green">${won}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Verloren</div><div class="kpi-value red">${lost}</div></div>
+    <div class="kpi-card"><div class="kpi-label">In Planung</div><div class="kpi-value">${planned}</div></div>`;
+  document.getElementById('navBadge').textContent=t;
+  const h=now.getHours();document.getElementById('greetingSub').textContent=(h<12?'Guten Morgen!':h<18?'Guten Tag!':'Guten Abend!')+' Deine Ausschreibungs-Übersicht auf einen Blick.';
+  // Alerts
+  const alerts=projects.filter(p=>{const e=pD(p.endDate);if(!e)return false;const d=dB(now,e);return d>=0&&d<=90}).sort((a,b)=>pD(a.endDate)-pD(b.endDate));
+  let ah='';
+  if(alerts.length){ah=`<div class="alert-section"><h3>⚠️ Fristen-Alarm (nächste 3 Monate)</h3>`;
+    alerts.forEach(p=>{const e=pD(p.endDate);const d=dB(now,e);const urgent=d<=30;
+      ah+=`<div class="alert-card${urgent?' urgent':''}"><span class="alert-name">${p.name}</span><span class="alert-date">${fD(e)}</span><span class="alert-days">${d} Tage</span></div>`});
+    ah+='</div>'}
+  document.getElementById('alertSection').innerHTML=ah;
+}
+
+// INIT
+async function init(){
+  toast('Daten werden geladen...','success');
+  const hasData=await dbLoad();
+  if(!hasData){toast('Erstbefüllung der Datenbank...','success');await dbSeedBuiltIn()}
+  populateFilters();setupListeners();updateHome();
+  const now=new Date();const uc=projects.filter(p=>{const e=pD(p.endDate);if(!e)return false;const d=dB(now,e);return d>=0&&d<=180}).length;
+  document.getElementById('fristenBadge').textContent=uc;
+}
+function setupListeners(){['filterApplied','filterType','filterResult','filterWinner','sortBy','zoomLevel'].forEach(id=>document.getElementById(id).addEventListener('change',applyFilters));document.getElementById('searchInput').addEventListener('input',applyFilters);document.getElementById('modalOverlay').addEventListener('click',e=>{if(e.target===document.getElementById('modalOverlay'))closeModal()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()})}
+function populateFilters(){
+  const types=[...new Set(projects.map(p=>p.type).filter(Boolean))].sort();const ts=document.getElementById('filterType');const tc=ts.value;ts.innerHTML='<option value="all">Alle</option>';types.forEach(t=>ts.innerHTML+=`<option value="${t}">${t}</option>`);if(types.includes(tc))ts.value=tc;
+  // Winner filter with counts
+  const winnerCounts={};projects.forEach(p=>{if(p.winner){winnerCounts[p.winner]=(winnerCounts[p.winner]||0)+1}});
+  const winners=Object.keys(winnerCounts).sort();const ws=document.getElementById('filterWinner');const wc=ws.value;ws.innerHTML='<option value="all">Alle Gewinner</option>';winners.forEach(w=>ws.innerHTML+=`<option value="${w}">${w} (${winnerCounts[w]})</option>`);if(winners.includes(wc))ws.value=wc;
+}
+
+// VIEW TOGGLE
+function setView(v,btn){currentView=v;document.querySelectorAll('.view-toggle-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');document.getElementById('ganttWrapper').style.display=v==='gantt'?'':'none';document.getElementById('tableWrapper').style.display=v==='table'?'':'none';if(v==='table')renderTable();else renderGantt()}
+
+// FILTERS
+function applyFilters(){
+  const fA=document.getElementById('filterApplied').value,fT=document.getElementById('filterType').value,fR=document.getElementById('filterResult').value,fW=document.getElementById('filterWinner').value,q=document.getElementById('searchInput').value.toLowerCase(),sB=document.getElementById('sortBy').value;
+  filteredProjects=projects.filter(p=>{
+    if(fA!=='all'){const a=(p.applied||'').trim().toLowerCase(),f=fA.toLowerCase();if(f==='ja'&&a!=='ja')return false;if(f==='nein'&&a!=='nein'&&!a.includes('nein'))return false;if(f==='als eignungsleihe'&&!a.includes('eignungsleihe'))return false;if(f==='geplant'&&a!=='geplant')return false}
+    if(fT!=='all'&&p.type!==fT)return false;
+    if(fR!=='all'&&(p.result||'Offen')!==fR)return false;
+    if(fW!=='all'&&p.winner!==fW)return false;
+    if(q&&!p.name.toLowerCase().includes(q))return false;return true;
+  });
+  filteredProjects.sort((a,b)=>{switch(sB){case'startDate':return(pD(a.startDate)||0)-(pD(b.startDate)||0);case'publishDate':return(pD(a.publishDate)||0)-(pD(b.publishDate)||0);case'endDate':return(pD(a.endDate)||0)-(pD(b.endDate)||0);case'name':return a.name.localeCompare(b.name,'de');case'duration':return dB(pD(b.startDate),pD(b.endDate))-dB(pD(a.startDate),pD(a.endDate));default:return 0}});
+  computeTimeline();
+  if(currentView==='gantt')renderGantt();else renderTable();
+  updateStats();
+}
+function computeTimeline(){const z=document.getElementById('zoomLevel').value;if(z==='full'){let mn=new Date('2099-01-01'),mx=new Date('1970-01-01');projects.forEach(p=>{const d=pD(p.publishDate),e=pD(p.endDate);if(d&&d<mn)mn=d;if(e&&e>mx)mx=e});if(mn>mx){mn=new Date();mx=new Date(mn.getFullYear()+2,0,1)}timelineStart=new Date(mn.getFullYear(),0,1);timelineEnd=new Date(mx.getFullYear()+1,0,1)}else{const[s,e]=z.split('-').map(Number);timelineStart=new Date(s,0,1);timelineEnd=new Date(e+1,0,1)}totalDays=dB(timelineStart,timelineEnd)}
+function dTP(d){if(!d)return null;return(dB(timelineStart,d)/totalDays)*100}
+function updateStats(){const now=new Date();const t=filteredProjects.length,a=filteredProjects.filter(p=>(p.applied||'').trim().toLowerCase()==='ja').length,ac=filteredProjects.filter(p=>{const s=pD(p.startDate),e=pD(p.endDate);return s&&e&&s<=now&&e>=now}).length;document.getElementById('statsBar').innerHTML=`<div class="stat">Angezeigt: <strong>${t}</strong></div><div class="stat">Beworben: <strong>${a}</strong></div><div class="stat">Laufend: <strong>${ac}</strong></div>`}
+
+// GANTT RENDER
+function renderGantt(){const c=document.getElementById('ganttContainer');const hdr=document.getElementById('ganttHeader');if(!filteredProjects.length){hdr.innerHTML='';c.innerHTML='<div class="no-data">Keine Projekte gefunden.</div>';return}const sY=timelineStart.getFullYear(),eY=timelineEnd.getFullYear();const quarters=[];for(let y=sY;y<=eY;y++)for(let q=0;q<4;q++){const qs=new Date(y,q*3,1),qe=new Date(y,(q+1)*3,1);if(qs>=timelineEnd||qe<=timelineStart)continue;const cs=qs<timelineStart?timelineStart:qs,ce=qe>timelineEnd?timelineEnd:qe;quarters.push({year:y,q:q+1,w:(dB(cs,ce)/totalDays)*100,start:cs,end:ce})}const yg={};quarters.forEach(q=>(yg[q.year]=yg[q.year]||[]).push(q));
+// Header (separate element, sticky)
+let hh='<div class="gantt-label-col">Projekt</div><div style="display:flex;flex-direction:column;flex:1"><div style="display:flex">';Object.keys(yg).forEach(y=>{const w=yg[y].reduce((s,q)=>s+q.w,0);hh+=`<div class="year-header" style="width:${w}%">${y}</div>`});hh+='</div><div style="display:flex">';quarters.forEach(q=>hh+=`<div class="quarter-header" style="width:${q.w}%">Q${q.q}</div>`);hh+='</div></div>';hdr.innerHTML=hh;
+// Rows
+let h='';
+filteredProjects.forEach((p,i)=>{const cls=gAC(p.applied),pub=pD(p.publishDate),st=pD(p.startDate),en=pD(p.endDate);h+=`<div class="gantt-row ${cls}"><div class="row-label" title="${p.name}"><span class="row-label-text">${p.name}</span><span class="row-actions"><button class="row-action-btn" onclick="openEditModal(${i})">✎</button><button class="row-action-btn delete" onclick="deleteProject(${i})">✕</button></span></div><div class="row-timeline">`;quarters.forEach((q,qi)=>{if(qi>0)h+=`<div class="grid-line${q.q===1?' year-line':''}" style="left:${dTP(q.start)}%"></div>`});const tp=dTP(new Date());if(tp!==null&&tp>=0&&tp<=100)h+=`<div class="today-line" style="left:${tp}%"></div>`;if(pub&&st){const l=Math.max(0,dTP(pub)),r=Math.min(100,dTP(st));if(r>l)h+=`<div class="bar bidding${!en?' no-active':''}" style="left:${l}%;width:${r-l}%" onmouseenter="showTip(event,${i})" onmouseleave="hideTip()" onmousemove="moveTip(event)"></div>`}if(st&&en){const l=Math.max(0,dTP(st)),r=Math.min(100,dTP(en));if(r>l)h+=`<div class="bar active-project${!pub?' no-bidding':''}" style="left:${l}%;width:${r-l}%" onmouseenter="showTip(event,${i})" onmouseleave="hideTip()" onmousemove="moveTip(event)"></div>`}h+='</div></div>'});c.innerHTML=h;
+// Sync horizontal scroll between header and body
+const gw=document.getElementById('ganttWrapper');gw.onscroll=function(){hdr.scrollLeft=gw.scrollLeft};
+setTimeout(()=>{const w=document.getElementById('ganttWrapper'),t=w.querySelector('.today-line');if(t){const r=t.getBoundingClientRect(),wr=w.getBoundingClientRect();w.scrollLeft=Math.max(0,r.left-wr.left+w.scrollLeft-wr.width/3)}},100)}
+
+// TABLE RENDER
+function renderTable(){const t=document.getElementById('dataTable');if(!filteredProjects.length){t.innerHTML='<tr><td colspan="10" style="padding:40px;text-align:center;color:var(--text-muted)">Keine Projekte gefunden.</td></tr>';return}
+let h='<thead><tr><th>Projekt</th><th>Status</th><th>Ergebnis</th><th>Gewinner</th><th>Veröffentlichung</th><th>Start</th><th>Ende</th><th>Verfahren</th><th>Volumen</th><th>Notizen</th><th></th></tr></thead><tbody>';
+filteredProjects.forEach((p,i)=>{h+=`<tr><td class="name-cell" title="${p.name}">${p.name}</td><td>${gAL(p.applied)}</td><td>${resultTag(p.result)}</td><td>${p.winner||'–'}</td><td class="mono">${fD(pD(p.publishDate))}</td><td class="mono">${fD(pD(p.startDate))}</td><td class="mono">${fD(pD(p.endDate))}</td><td>${p.type||'–'}</td><td class="mono">${p.volume?p.volume+' Mio €':'–'}</td><td class="note-preview" title="${(p.notes||'').replace(/"/g,'&quot;')}">${p.notes||'–'}</td><td class="actions-cell"><button class="row-action-btn" onclick="openEditModal(${i})">✎</button> <button class="row-action-btn delete" onclick="deleteProject(${i})">✕</button></td></tr>`});h+='</tbody>';t.innerHTML=h}
+
+// TOOLTIP
+const tip=document.getElementById('tooltip');let tv=false;
+function showTip(e,i){const p=filteredProjects[i],pub=pD(p.publishDate),ann=pD(p.announcementDate),st=pD(p.startDate),en=pD(p.endDate),dur=mB(st,en),bid=mB(pub,st),col=gC(p.applied);let h=`<h3>${p.name}</h3><div class="tooltip-grid"><span class="tooltip-label">Status</span><span class="tooltip-value"><span class="tooltip-badge" style="background:${col}22;color:${col}">${gAL(p.applied)}</span></span><span class="tooltip-label">Ergebnis</span><span class="tooltip-value">${resultTag(p.result)}</span>`;if(p.winner)h+=`<span class="tooltip-label">Gewinner</span><span class="tooltip-value">${p.winner}</span>`;h+=`<span class="tooltip-label">Veröffentlicht</span><span class="tooltip-value">${fD(pub)}</span>`;if(ann)h+=`<span class="tooltip-label">Bekanntmachung</span><span class="tooltip-value">${fD(ann)}</span>`;h+=`<span class="tooltip-label">Start</span><span class="tooltip-value">${fD(st)}</span><span class="tooltip-label">Ende</span><span class="tooltip-value">${fD(en)}</span>`;if(bid>0)h+=`<span class="tooltip-label">Ausschreibung</span><span class="tooltip-value">${bid} Mon.</span>`;if(dur>0)h+=`<span class="tooltip-label">Laufzeit</span><span class="tooltip-value">${dur} Mon.</span>`;if(p.type)h+=`<span class="tooltip-label">Verfahren</span><span class="tooltip-value">${p.type}</span>`;if(p.volume)h+=`<span class="tooltip-label">Volumen</span><span class="tooltip-value">${p.volume} Mio €</span>`;if(p.pt&&p.pt!=='x')h+=`<span class="tooltip-label">PT</span><span class="tooltip-value">${p.pt}</span>`;h+='</div>';if(p.notes)h+=`<div class="tooltip-note">${p.notes}</div>`;tip.innerHTML=h;tip.classList.add('visible');tv=true;moveTip(e)}
+function moveTip(e){if(!tv)return;const r=tip.getBoundingClientRect();tip.style.left=Math.min(e.clientX+16,innerWidth-r.width-20)+'px';tip.style.top=Math.min(e.clientY+16,innerHeight-r.height-20)+'px'}
+function hideTip(){tip.classList.remove('visible');tv=false}
+
+// ADD/EDIT/DELETE
+function openAddModal(){editingIndex=-1;document.getElementById('modalTitle').textContent='Neue Ausschreibung hinzufügen';document.getElementById('modalSaveBtn').textContent='Hinzufügen';clearForm();document.getElementById('modalOverlay').classList.add('visible');document.getElementById('fName').focus()}
+function openEditModal(i){editingIndex=i;const p=filteredProjects[i];document.getElementById('modalTitle').textContent='Ausschreibung bearbeiten';document.getElementById('modalSaveBtn').textContent='Speichern';document.getElementById('fName').value=p.name;document.getElementById('fApplied').value=p.applied;document.getElementById('fResult').value=p.result||'Offen';document.getElementById('fWinner').value=p.winner||'';document.getElementById('fType').value=p.type;document.getElementById('fPublish').value=p.publishDate||'';document.getElementById('fAnnouncement').value=p.announcementDate||'';document.getElementById('fStart').value=p.startDate||'';document.getElementById('fEnd').value=p.endDate||'';document.getElementById('fVolume').value=p.volume||'';document.getElementById('fPT').value=p.pt||'';document.getElementById('fPersons').value=p.persons||'';document.getElementById('fLink').value=p.link||'';document.getElementById('fNotes').value=p.notes||'';document.getElementById('modalOverlay').classList.add('visible')}
+function closeModal(){document.getElementById('modalOverlay').classList.remove('visible')}
+function clearForm(){['fName','fPublish','fAnnouncement','fStart','fEnd','fVolume','fPT','fPersons','fLink','fWinner','fNotes'].forEach(id=>document.getElementById(id).value='');document.getElementById('fApplied').value='Nein';document.getElementById('fType').value='';document.getElementById('fResult').value='Offen'}
+async function saveProject(){const name=document.getElementById('fName').value.trim(),startDate=document.getElementById('fStart').value,endDate=document.getElementById('fEnd').value;if(!name){toast('Bitte Projektnamen eingeben.','error');return}if(!startDate||!endDate){toast('Start und Ende sind Pflichtfelder.','error');return}const entry={name,applied:document.getElementById('fApplied').value,result:document.getElementById('fResult').value,winner:document.getElementById('fWinner').value.trim(),publishDate:document.getElementById('fPublish').value||'',announcementDate:document.getElementById('fAnnouncement').value||'',startDate,endDate,type:document.getElementById('fType').value,volume:document.getElementById('fVolume').value.replace(',','.').trim(),pt:document.getElementById('fPT').value.trim(),persons:document.getElementById('fPersons').value.trim(),link:document.getElementById('fLink').value.trim(),notes:document.getElementById('fNotes').value.trim()};
+  if(editingIndex>=0){const p=filteredProjects[editingIndex];if(p.id){const ok=await dbUpdate(p.id,entry);if(!ok)return;entry.id=p.id}const ri=projects.indexOf(p);if(ri>=0)projects[ri]=entry;toast(`"${name}" aktualisiert`)}
+  else{const inserted=await dbInsert(entry);if(!inserted)return;projects.push(inserted);toast(`"${name}" hinzugefügt`)}
+  closeModal();populateFilters();applyFilters();updateHome()}
+async function deleteProject(i){const p=filteredProjects[i];if(!confirm(`"${p.name}" wirklich löschen?`))return;if(p.id){const ok=await dbDelete(p.id);if(!ok)return}const ri=projects.indexOf(p);if(ri>=0)projects.splice(ri,1);applyFilters();updateHome();toast(`"${p.name}" gelöscht`)}
+
+// IMPORT
+async function handleImport(ev){const file=ev.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=async function(e){try{const data=new Uint8Array(e.target.result),wb=XLSX.read(data,{type:'array',cellDates:true});let ws=wb.Sheets['Daten Veröffentlichungen']||wb.Sheets[wb.SheetNames[0]];const json=XLSX.utils.sheet_to_json(ws,{defval:''});const imp=[];json.forEach(row=>{const name=row['ProjektTabelle']||row['NAME']||row['Projektname']||row['Name']||'';if(!name)return;imp.push({name:String(name).trim(),applied:String(row['Beworben']||'').trim()||(row['Voraussichtlicher Ausschreibungsstart']?'Geplant':'Nein'),publishDate:toISO(row['Datum Erstveröffentlichung']||row['Voraussichtlicher Ausschreibungsstart']||''),announcementDate:toISO(row['Datum Bekanntmachung (wer hat gewonnen)']||row['Datum Bekanntmachung']||''),startDate:toISO(row['Datum Projektstart']||row['Voraussichtliche Projektstart']||''),endDate:toISO(row['Datum Projektende']||row['Voraussichtliches Projektende']||''),type:String(row['Wettebewerbsart']||row['Wettbewerbsart']||'').trim(),volume:String(row['Volumen in Mio €']||row['Volumen']||'').replace(',','.').trim(),pt:String(row['PT']||'').trim(),persons:String(row['Anzahl Personen']||'').trim(),link:String(row['Link zum Portal']||'').trim(),result:String(row['Ergebnis']||'Offen').trim(),winner:String(row['Gewinner']||'').trim(),notes:String(row['Notizen']||'').trim()})});if(wb.Sheets['Projekte in Planung']){XLSX.utils.sheet_to_json(wb.Sheets['Projekte in Planung'],{defval:''}).forEach(row=>{const name=row['NAME']||'';if(!name)return;imp.push({name:String(name).trim(),applied:'Geplant',publishDate:toISO(row['Voraussichtlicher Ausschreibungsstart']||''),announcementDate:'',startDate:toISO(row['Voraussichtliche Projektstart']||''),endDate:toISO(row['Voraussichtliches Projektende']||''),type:String(row['Im jetzigen Projekt']||'').trim(),volume:'',pt:'',persons:'',link:'',result:'Offen',winner:'',notes:''})})}if(!imp.length){toast('Keine Projekte gefunden.','error');return}
+    // Delete all old data then insert new
+    toast('Importiere '+imp.length+' Projekte...');
+    await fetch(SUPABASE_URL+'/rest/v1/projects?id=not.is.null',{method:'DELETE',headers:HEADERS});
+    const dbRows=imp.map(mapToDB);
+    const r=await fetch(SUPABASE_URL+'/rest/v1/projects',{method:'POST',headers:{...HEADERS,'Prefer':'return=representation'},body:JSON.stringify(dbRows)});
+    const inserted=await r.json();projects=inserted.map(mapFromDB);
+    populateFilters();showPage('zeitstrahl');updateHome();toast(`${projects.length} Projekte importiert`)}catch(err){toast('Fehler: '+err.message,'error')}};reader.readAsArrayBuffer(file);ev.target.value=''}
+
+// EXPORT
+function exportExcel(){if(!projects.length){toast('Keine Daten.','error');return}const rows=projects.map(p=>({'ProjektTabelle':p.name,'Beworben':p.applied,'Ergebnis':p.result||'Offen','Gewinner':p.winner||'','Datum Erstveröffentlichung':p.publishDate,'Datum Bekanntmachung':p.announcementDate,'Datum Projektstart':p.startDate,'Datum Projektende':p.endDate,'Wettbewerbsart':p.type,'Volumen in Mio €':p.volume,'PT':p.pt,'Anzahl Personen':p.persons,'Link zum Portal':p.link,'Notizen':p.notes||''}));const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=Object.keys(rows[0]).map(k=>({wch:Math.max(k.length,...rows.map(r=>String(r[k]||'').length))+2}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Daten Veröffentlichungen');XLSX.writeFile(wb,`SimplySales_${new Date().toISOString().split('T')[0]}.xlsx`);toast('Excel exportiert')}
+
+// SIDEBAR TOGGLE
+function toggleSidebar(){const s=document.querySelector('.sidebar');s.classList.toggle('collapsed');const btn=document.getElementById('sidebarToggle');btn.textContent=s.classList.contains('collapsed')?'▶':'◀';localStorage.setItem('simplysales_sidebar',s.classList.contains('collapsed')?'collapsed':'expanded')}
+function loadSidebar(){if(localStorage.getItem('simplysales_sidebar')==='collapsed'){document.querySelector('.sidebar').classList.add('collapsed');document.getElementById('sidebarToggle').textContent='▶'}}
+loadSidebar();
+
+// AUTOCOMPLETE
+function getKnownWinners(){return[...new Set(projects.map(p=>p.winner).filter(Boolean))].sort()}
+function showSuggestions(input,listId){const val=input.value.toLowerCase().trim();const list=document.getElementById(listId);const winners=getKnownWinners();if(!val){list.style.display='none';return}const matches=winners.filter(w=>w.toLowerCase().includes(val));if(!matches.length){list.style.display='none';return}list.innerHTML=matches.map(w=>{const idx=w.toLowerCase().indexOf(val);const highlighted=w.substring(0,idx)+'<span class="autocomplete-match">'+w.substring(idx,idx+val.length)+'</span>'+w.substring(idx+val.length);return`<div class="autocomplete-item" onmousedown="selectSuggestion('${w.replace(/'/g,"\\'")}','fWinner','${listId}')">${highlighted}</div>`}).join('');list.style.display='block'}
+function selectSuggestion(val,inputId,listId){document.getElementById(inputId).value=val;document.getElementById(listId).style.display='none'}
+function hideSuggestions(listId){document.getElementById(listId).style.display='none'}
+
+init();
+</script>
+</body>
+</html>
