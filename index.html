@@ -292,6 +292,16 @@ html.light .form-group input[type="date"] { color-scheme:light; }
 .toast.success { border-left:3px solid var(--success); }
 .toast.error { border-left:3px solid var(--danger); }
 /* ── HEATMAP ── */
+.assign-chip {
+  display:inline-flex; align-items:center; gap:6px;
+  background:var(--st-blue-dim); color:var(--st-blue);
+  padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600;
+}
+.assign-chip button {
+  background:none; border:none; color:var(--text-muted); cursor:pointer;
+  font-size:14px; padding:0 2px; line-height:1;
+}
+.assign-chip button:hover { color:var(--danger); }
 .heatmap-table { border-collapse:collapse; font-size:11px; width:max-content; min-width:100%; }
 .heatmap-table th { position:sticky; top:0; background:var(--surface); padding:6px 8px; text-align:center; font-size:10px; font-weight:600; color:var(--text-dim); border:1px solid var(--border); z-index:2; white-space:nowrap; }
 .heatmap-table th.name-col { position:sticky; left:0; z-index:3; text-align:left; min-width:120px; background:var(--surface); }
@@ -471,7 +481,7 @@ html.light .heatmap-table td.name-cell { background:var(--bg); }
     <div class="form-grid">
       <div class="form-group full"><label>Projektname *</label><input type="text" id="fName" placeholder="z.B. BAMF Testmanagement Los 3"></div>
       <div class="form-group"><label>Status (Beworben?)</label><select id="fApplied"><option value="Ja">Beworben (Ja)</option><option value="Nein" selected>Nicht beworben (Nein)</option><option value="Als Eignungsleihe">Als Eignungsleihe</option><option value="Geplant">Geplant</option></select></div>
-      <div class="form-group"><label>Ergebnis</label><select id="fResult"><option value="Offen" selected>Offen</option><option value="Gewonnen">Gewonnen</option><option value="Verloren">Verloren</option></select></div>
+      <div class="form-group"><label>Ergebnis</label><select id="fResult" onchange="toggleAssignSection()"><option value="Offen" selected>Offen</option><option value="Gewonnen">Gewonnen</option><option value="Verloren">Verloren</option></select></div>
       <div class="form-group autocomplete-wrapper"><label>Gewinner</label><input type="text" id="fWinner" placeholder="z.B. Capgemini, msg systems" autocomplete="off" oninput="showSuggestions(this,'winnerSuggest')" onfocus="showSuggestions(this,'winnerSuggest')" onblur="setTimeout(()=>hideSuggestions('winnerSuggest'),200)"><div class="autocomplete-list" id="winnerSuggest" style="display:none"></div></div>
       <div class="form-group"><label>Wettbewerbsart</label><select id="fType"><option value="">– Keine Angabe –</option><option value="offenes Verfahren">Offenes Verfahren</option><option value="Teilnahmewettbewerb">Teilnahmewettbewerb</option><option value="Rahmenvereinbarung">Rahmenvereinbarung</option></select></div>
       <div class="form-group"><label>Erstveröffentlichung</label><input type="date" id="fPublish" min="2000-01-01" max="2076-12-31"></div>
@@ -483,6 +493,18 @@ html.light .heatmap-table td.name-cell { background:var(--bg); }
       <div class="form-group"><label>Anzahl Personen</label><input type="text" id="fPersons" placeholder="z.B. 9"></div>
       <div class="form-group full"><label>Link zum Portal</label><input type="text" id="fLink" placeholder="https://..."></div>
       <div class="form-group full"><label>Notizen</label><textarea id="fNotes" placeholder="Interne Notizen, Anmerkungen…"></textarea></div>
+      <div class="form-group full" id="assignSection" style="display:none;border-top:1px solid var(--border);padding-top:14px;margin-top:6px">
+        <label style="color:var(--st-orange);font-size:12px">👥 Mitarbeiter zuweisen (optional)</label>
+        <div id="assignedList" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"></div>
+        <div style="display:flex;gap:8px;align-items:end">
+          <div class="autocomplete-wrapper" style="flex:1">
+            <input type="text" id="fAssignEmployee" placeholder="Mitarbeitername…" autocomplete="off" oninput="showEmpSuggestions(this)" onfocus="showEmpSuggestions(this)" onblur="setTimeout(()=>document.getElementById('empSuggest').style.display='none',200)">
+            <div class="autocomplete-list" id="empSuggest" style="display:none"></div>
+          </div>
+          <div style="width:80px"><input type="number" id="fAssignUtil" placeholder="%" min="0" max="100" step="10" value="100" style="width:100%"></div>
+          <button type="button" class="btn" onclick="addAssignment()" style="padding:8px 12px">＋</button>
+        </div>
+      </div>
     </div>
     <div class="form-actions"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="modalSaveBtn" onclick="saveProject()">Hinzufügen</button></div>
   </div>
@@ -679,6 +701,8 @@ async function init(){
     projects=[];
   }
   populateFilters();setupListeners();updateHome();
+  // Load employees for autocomplete
+  loadEmployees().then(()=>{document.getElementById('auslBadge').textContent=employeesData.length});
   const now=new Date();const uc=projects.filter(p=>{const e=pD(p.endDate);if(!e)return false;const d=dB(now,e);return d>=0&&d<=180}).length;
   document.getElementById('fristenBadge').textContent=uc;
 }
@@ -736,15 +760,20 @@ function hideTip(){tip.classList.remove('visible');tv=false}
 
 // ADD/EDIT/DELETE
 function openAddModal(){editingIndex=-1;document.getElementById('modalTitle').textContent='Neue Ausschreibung hinzufügen';document.getElementById('modalSaveBtn').textContent='Hinzufügen';clearForm();document.getElementById('modalOverlay').classList.add('visible');document.getElementById('fName').focus()}
-function openEditModal(i){editingIndex=i;const p=filteredProjects[i];document.getElementById('modalTitle').textContent='Ausschreibung bearbeiten';document.getElementById('modalSaveBtn').textContent='Speichern';document.getElementById('fName').value=p.name;document.getElementById('fApplied').value=p.applied;document.getElementById('fResult').value=p.result||'Offen';document.getElementById('fWinner').value=p.winner||'';document.getElementById('fType').value=p.type;document.getElementById('fPublish').value=p.publishDate||'';document.getElementById('fAnnouncement').value=p.announcementDate||'';document.getElementById('fStart').value=p.startDate||'';document.getElementById('fEnd').value=p.endDate||'';document.getElementById('fVolume').value=p.volume||'';document.getElementById('fPT').value=p.pt||'';document.getElementById('fPersons').value=p.persons||'';document.getElementById('fLink').value=p.link||'';document.getElementById('fNotes').value=p.notes||'';document.getElementById('modalOverlay').classList.add('visible')}
+function openEditModal(i){editingIndex=i;const p=filteredProjects[i];document.getElementById('modalTitle').textContent='Ausschreibung bearbeiten';document.getElementById('modalSaveBtn').textContent='Speichern';document.getElementById('fName').value=p.name;document.getElementById('fApplied').value=p.applied;document.getElementById('fResult').value=p.result||'Offen';document.getElementById('fWinner').value=p.winner||'';document.getElementById('fType').value=p.type;document.getElementById('fPublish').value=p.publishDate||'';document.getElementById('fAnnouncement').value=p.announcementDate||'';document.getElementById('fStart').value=p.startDate||'';document.getElementById('fEnd').value=p.endDate||'';document.getElementById('fVolume').value=p.volume||'';document.getElementById('fPT').value=p.pt||'';document.getElementById('fPersons').value=p.persons||'';document.getElementById('fLink').value=p.link||'';document.getElementById('fNotes').value=p.notes||'';pendingAssignments=[];renderAssignedList();toggleAssignSection();document.getElementById('modalOverlay').classList.add('visible')}
 function closeModal(){document.getElementById('modalOverlay').classList.remove('visible')}
-function clearForm(){['fName','fPublish','fAnnouncement','fStart','fEnd','fVolume','fPT','fPersons','fLink','fWinner','fNotes'].forEach(id=>document.getElementById(id).value='');document.getElementById('fApplied').value='Nein';document.getElementById('fType').value='';document.getElementById('fResult').value='Offen'}
+function clearForm(){['fName','fPublish','fAnnouncement','fStart','fEnd','fVolume','fPT','fPersons','fLink','fWinner','fNotes','fAssignEmployee'].forEach(id=>document.getElementById(id).value='');document.getElementById('fApplied').value='Nein';document.getElementById('fType').value='';document.getElementById('fResult').value='Offen';document.getElementById('fAssignUtil').value='100';pendingAssignments=[];renderAssignedList();toggleAssignSection()}
 async function saveProject(){const name=document.getElementById('fName').value.trim(),startDate=document.getElementById('fStart').value,endDate=document.getElementById('fEnd').value;if(!name){toast('Bitte Projektnamen eingeben.','error');return}if(!startDate||!endDate){toast('Start und Ende sind Pflichtfelder.','error');return}
   const pubDate=document.getElementById('fPublish').value||'';const annDate=document.getElementById('fAnnouncement').value||'';
   const dateCheck=validateAllDates(pubDate,annDate,startDate,endDate);if(!dateCheck.valid){toast(dateCheck.msg,'error');return}
   const entry={name,applied:document.getElementById('fApplied').value,result:document.getElementById('fResult').value,winner:document.getElementById('fWinner').value.trim(),publishDate:pubDate,announcementDate:annDate,startDate,endDate,type:document.getElementById('fType').value,volume:document.getElementById('fVolume').value.replace(',','.').trim(),pt:document.getElementById('fPT').value.trim(),persons:document.getElementById('fPersons').value.trim(),link:document.getElementById('fLink').value.trim(),notes:document.getElementById('fNotes').value.trim()};
   if(editingIndex>=0){const p=filteredProjects[editingIndex];if(p.id){const ok=await dbUpdate(p.id,entry);if(!ok)return;entry.id=p.id}const ri=projects.indexOf(p);if(ri>=0)projects[ri]=entry;toast(`"${name}" aktualisiert`)}
   else{const inserted=await dbInsert(entry);if(!inserted)return;projects.push(inserted);toast(`"${name}" hinzugefügt`)}
+  // Save assignments if Gewonnen
+  if(entry.result==='Gewonnen'&&pendingAssignments.length){
+    await saveAssignmentsForProject(entry.name,entry.startDate,entry.endDate);
+  }
+  pendingAssignments=[];
   closeModal();populateFilters();applyFilters();updateHome()}
 async function deleteProject(i){const p=filteredProjects[i];if(!confirm(`"${p.name}" wirklich löschen?`))return;if(p.id){const ok=await dbDelete(p.id);if(!ok)return}const ri=projects.indexOf(p);if(ri>=0)projects.splice(ri,1);applyFilters();updateHome();toast(`"${p.name}" gelöscht`)}
 
@@ -760,6 +789,95 @@ async function handleImport(ev){const file=ev.target.files[0];if(!file)return;co
 
 // EXPORT
 function exportExcel(){if(!projects.length){toast('Keine Daten.','error');return}const rows=projects.map(p=>({'ProjektTabelle':p.name,'Beworben':p.applied,'Ergebnis':p.result||'Offen','Gewinner':p.winner||'','Datum Erstveröffentlichung':p.publishDate,'Datum Bekanntmachung':p.announcementDate,'Datum Projektstart':p.startDate,'Datum Projektende':p.endDate,'Wettbewerbsart':p.type,'Volumen in Mio €':p.volume,'PT':p.pt,'Anzahl Personen':p.persons,'Link zum Portal':p.link,'Notizen':p.notes||''}));const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=Object.keys(rows[0]).map(k=>({wch:Math.max(k.length,...rows.map(r=>String(r[k]||'').length))+2}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Daten Veröffentlichungen');XLSX.writeFile(wb,`SimplySales_${new Date().toISOString().split('T')[0]}.xlsx`);toast('Excel exportiert')}
+
+// ══════════════════════════════════════════
+//  MITARBEITER-ZUWEISUNG IM FORMULAR
+// ══════════════════════════════════════════
+let pendingAssignments=[]; // [{name, utilization}]
+
+function toggleAssignSection(){
+  const r=document.getElementById('fResult').value;
+  document.getElementById('assignSection').style.display=r==='Gewonnen'?'':'none';
+}
+
+function showEmpSuggestions(input){
+  const val=input.value.toLowerCase().trim();
+  const list=document.getElementById('empSuggest');
+  if(!val||!employeesData.length){list.style.display='none';return}
+  const matches=employeesData.filter(e=>e.name.toLowerCase().includes(val)&&!pendingAssignments.find(a=>a.name===e.name));
+  if(!matches.length){list.style.display='none';return}
+  list.innerHTML=matches.map(e=>{
+    const idx=e.name.toLowerCase().indexOf(val);
+    const hl=e.name.substring(0,idx)+'<span class="autocomplete-match">'+e.name.substring(idx,idx+val.length)+'</span>'+e.name.substring(idx+val.length);
+    return`<div class="autocomplete-item" onmousedown="selectEmployee('${e.name.replace(/'/g,"\\'")}')">${hl}</div>`
+  }).join('');
+  list.style.display='block';
+}
+
+function selectEmployee(name){
+  document.getElementById('fAssignEmployee').value=name;
+  document.getElementById('empSuggest').style.display='none';
+}
+
+function addAssignment(){
+  const name=document.getElementById('fAssignEmployee').value.trim();
+  const util=parseInt(document.getElementById('fAssignUtil').value)||100;
+  if(!name){toast('Bitte einen Mitarbeiternamen eingeben.','error');return}
+  if(pendingAssignments.find(a=>a.name===name)){toast(name+' ist bereits zugewiesen.','error');return}
+  pendingAssignments.push({name,utilization:Math.min(100,Math.max(0,util))});
+  document.getElementById('fAssignEmployee').value='';
+  document.getElementById('fAssignUtil').value='100';
+  renderAssignedList();
+}
+
+function removeAssignment(idx){
+  pendingAssignments.splice(idx,1);
+  renderAssignedList();
+}
+
+function renderAssignedList(){
+  const c=document.getElementById('assignedList');
+  if(!pendingAssignments.length){c.innerHTML='<span style="font-size:12px;color:var(--text-muted)">Noch keine Mitarbeiter zugewiesen</span>';return}
+  c.innerHTML=pendingAssignments.map((a,i)=>`<div class="assign-chip">${a.name} (${a.utilization}%)<button onclick="removeAssignment(${i})">✕</button></div>`).join('');
+}
+
+async function saveAssignmentsForProject(projectName,startDate,endDate){
+  if(!pendingAssignments.length)return;
+  // Load employees if not loaded
+  if(!employeesData.length)await loadEmployees();
+  
+  // Generate months between start and end
+  const months=[];
+  const start=new Date(startDate+'T00:00:00');
+  const end=new Date(endDate+'T00:00:00');
+  let current=new Date(start.getFullYear(),start.getMonth(),1);
+  while(current<=end){
+    months.push(current.toISOString().split('T')[0].substring(0,7)+'-01');
+    current.setMonth(current.getMonth()+1);
+  }
+  
+  // Create assignment rows
+  const rows=[];
+  for(const a of pendingAssignments){
+    const emp=employeesData.find(e=>e.name===a.name);
+    if(!emp)continue;
+    for(const m of months){
+      rows.push({employee_id:emp.id,project_name:projectName,month:m,utilization:a.utilization/100});
+    }
+  }
+  
+  if(!rows.length)return;
+  
+  try{
+    // Use upsert to handle conflicts
+    await fetch(SUPABASE_URL+'/rest/v1/assignments',{
+      method:'POST',
+      headers:{...HEADERS,'Prefer':'return=minimal,resolution=merge-duplicates'},
+      body:JSON.stringify(rows)
+    });
+    toast(`${pendingAssignments.length} Mitarbeiter zugewiesen`);
+  }catch(e){console.error(e);toast('Fehler bei Zuweisung','error')}
+}
 
 // ══════════════════════════════════════════
 //  AUSLASTUNG MODULE
