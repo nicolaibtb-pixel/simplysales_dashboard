@@ -291,6 +291,28 @@ html.light .form-group input[type="date"] { color-scheme:light; }
 .toast { background:var(--surface2); border:1px solid var(--border-light); border-radius:8px; padding:10px 16px; font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,0.4); animation:slideUp 0.2s ease-out; display:flex; align-items:center; gap:8px; }
 .toast.success { border-left:3px solid var(--success); }
 .toast.error { border-left:3px solid var(--danger); }
+/* ── HEATMAP ── */
+.heatmap-table { border-collapse:collapse; font-size:11px; width:max-content; min-width:100%; }
+.heatmap-table th { position:sticky; top:0; background:var(--surface); padding:6px 8px; text-align:center; font-size:10px; font-weight:600; color:var(--text-dim); border:1px solid var(--border); z-index:2; white-space:nowrap; }
+.heatmap-table th.name-col { position:sticky; left:0; z-index:3; text-align:left; min-width:120px; background:var(--surface); }
+.heatmap-table td { padding:4px 6px; border:1px solid var(--border); text-align:center; font-size:10px; white-space:nowrap; cursor:default; min-width:70px; }
+.heatmap-table td.name-cell { position:sticky; left:0; background:var(--bg); font-weight:600; font-size:11px; text-align:left; z-index:1; cursor:pointer; min-width:120px; }
+.heatmap-table td.name-cell:hover { color:var(--st-blue); }
+.heatmap-table tr:hover td { filter:brightness(1.1); }
+.heatmap-table td.name-cell { filter:none !important; }
+html.light .heatmap-table td.name-cell { background:var(--bg); }
+.util-0 { background:var(--surface2); color:var(--text-muted); }
+.util-low { background:rgba(16,185,129,0.15); color:var(--success); }
+.util-mid { background:rgba(245,158,66,0.2); color:var(--warning); }
+.util-high { background:rgba(235,103,58,0.25); color:var(--st-orange); }
+.util-full { background:rgba(239,68,68,0.2); color:var(--danger); }
+.util-over { background:rgba(239,68,68,0.4); color:#fff; font-weight:700; }
+
+.emp-detail { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px; margin-bottom:16px; }
+.emp-detail h3 { font-size:16px; margin-bottom:12px; }
+.emp-timeline { display:flex; gap:4px; flex-wrap:wrap; margin-top:8px; }
+.emp-month-block { padding:6px 10px; border-radius:6px; font-size:11px; text-align:center; min-width:80px; }
+
 .hidden-file { display:none; }
 
 @media (max-width:900px) {
@@ -313,6 +335,7 @@ html.light .form-group input[type="date"] { color-scheme:light; }
       <div class="nav-section-label">Tools</div>
       <button class="nav-item" data-page="zeitstrahl" onclick="showPage('zeitstrahl')"><span class="nav-icon">📊</span> <span>Zeitstrahl</span> <span class="nav-badge" id="navBadge">0</span></button>
       <button class="nav-item" data-page="fristen" onclick="showPage('fristen')"><span class="nav-icon">🔔</span> <span>Fristen-Alarm</span> <span class="nav-badge" id="fristenBadge" style="background:rgba(239,68,68,0.2);color:var(--danger)">0</span></button>
+      <button class="nav-item" data-page="auslastung" onclick="showPage('auslastung')"><span class="nav-icon">👥</span> <span>Auslastung</span> <span class="nav-badge" id="auslBadge">0</span></button>
       <button class="nav-item" data-page="coming" onclick="showPage('coming')" style="opacity:0.5"><span class="nav-icon">📈</span> <span>Pipeline Analytics</span> <span class="nav-badge dim">Bald</span></button>
       <button class="nav-item" data-page="coming" onclick="showPage('coming')" style="opacity:0.5"><span class="nav-icon">🧭</span> <span>CompetitionNav</span> <span class="nav-badge dim">Bald</span></button>
       <div class="nav-divider"></div>
@@ -347,6 +370,7 @@ html.light .form-group input[type="date"] { color-scheme:light; }
           <div class="tool-card" onclick="showPage('coming')"><div class="tool-icon">🧭</div><div class="tool-title">CompetitionNav</div><div class="tool-desc">Wettbewerberanalyse: Wer gewinnt welche Ausschreibungen? Marktübersicht und Konkurrenz-Tracking.</div><div class="tool-tag coming">In Planung</div></div>
           <div class="tool-card disabled"><div class="tool-icon">📈</div><div class="tool-title">Pipeline Analytics</div><div class="tool-desc">Erfolgsquoten, Volumina und Trends.</div><div class="tool-tag coming">In Planung</div></div>
           <div class="tool-card" onclick="showPage('fristen')"><div class="tool-icon">🔔</div><div class="tool-title">Fristen-Alarm</div><div class="tool-desc">Übersicht aller Ausschreibungen die bald auslaufen. Filterbar nach Zeitraum.</div><div class="tool-tag active">Aktiv</div></div>
+          <div class="tool-card" onclick="showPage('auslastung')"><div class="tool-icon">👥</div><div class="tool-title">Auslastung</div><div class="tool-desc">Mitarbeiter-Auslastung als Heatmap. Wer arbeitet wann an welchem Projekt?</div><div class="tool-tag active">Aktiv</div></div>
         </div>
       </div>
     </div>
@@ -415,6 +439,23 @@ html.light .form-group input[type="date"] { color-scheme:light; }
         </div>
       </div>
       <div class="dashboard-home" id="fristenContent"></div>
+    </div>
+
+    <!-- AUSLASTUNG -->
+    <div class="page" id="page-auslastung">
+      <div class="topbar">
+        <div class="topbar-title">👥 Auslastung</div>
+        <div class="topbar-actions">
+          <div class="view-toggle">
+            <button class="view-toggle-btn active" onclick="setAuslView('heatmap',this)">Heatmap</button>
+            <button class="view-toggle-btn" onclick="setAuslView('mitarbeiter',this)">Mitarbeiter</button>
+            <button class="view-toggle-btn" onclick="setAuslView('projekt',this)">Projekte</button>
+          </div>
+          <button class="btn" onclick="openEmployeeModal()"><span class="btn-icon">＋</span> Mitarbeiter</button>
+          <button class="theme-toggle" onclick="toggleTheme()" title="Theme wechseln">🌙</button>
+        </div>
+      </div>
+      <div class="dashboard-home" id="auslastungContent" style="padding:20px 24px;overflow:auto"></div>
     </div>
   </div>
 </div>
@@ -543,7 +584,7 @@ function loadTheme(){if(localStorage.getItem('simplysales_theme')==='light')docu
 loadTheme();
 
 // NAV
-function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById('page-'+id).classList.add('active');document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));const m=document.querySelector(`.nav-item[data-page="${id}"]`);if(m)m.classList.add('active');if(id==='home')updateHome();if(id==='zeitstrahl')applyFilters();if(id==='fristen')renderFristen()}
+function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById('page-'+id).classList.add('active');document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));const m=document.querySelector(`.nav-item[data-page="${id}"]`);if(m)m.classList.add('active');if(id==='home')updateHome();if(id==='zeitstrahl')applyFilters();if(id==='fristen')renderFristen();if(id==='auslastung')loadAuslastung()}
 
 // FRISTEN-ALARM
 function renderFristen(){
@@ -719,6 +760,190 @@ async function handleImport(ev){const file=ev.target.files[0];if(!file)return;co
 
 // EXPORT
 function exportExcel(){if(!projects.length){toast('Keine Daten.','error');return}const rows=projects.map(p=>({'ProjektTabelle':p.name,'Beworben':p.applied,'Ergebnis':p.result||'Offen','Gewinner':p.winner||'','Datum Erstveröffentlichung':p.publishDate,'Datum Bekanntmachung':p.announcementDate,'Datum Projektstart':p.startDate,'Datum Projektende':p.endDate,'Wettbewerbsart':p.type,'Volumen in Mio €':p.volume,'PT':p.pt,'Anzahl Personen':p.persons,'Link zum Portal':p.link,'Notizen':p.notes||''}));const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=Object.keys(rows[0]).map(k=>({wch:Math.max(k.length,...rows.map(r=>String(r[k]||'').length))+2}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Daten Veröffentlichungen');XLSX.writeFile(wb,`SimplySales_${new Date().toISOString().split('T')[0]}.xlsx`);toast('Excel exportiert')}
+
+// ══════════════════════════════════════════
+//  AUSLASTUNG MODULE
+// ══════════════════════════════════════════
+let employeesData=[], assignmentsData=[], auslView='heatmap';
+
+async function loadEmployees(){
+  try{const r=await fetch(SUPABASE_URL+'/rest/v1/employees?select=*&order=name.asc',{headers:HEADERS});
+  if(!r.ok)throw new Error(r.statusText);employeesData=await r.json();return true}catch(e){console.error(e);return false}
+}
+
+async function loadAssignments(){
+  try{const r=await fetch(SUPABASE_URL+'/rest/v1/assignments?select=*,employees(name)&order=month.asc',{headers:HEADERS});
+  if(!r.ok)throw new Error(r.statusText);assignmentsData=await r.json();return true}catch(e){console.error(e);return false}
+}
+
+async function loadAuslastung(){
+  const c=document.getElementById('auslastungContent');
+  c.innerHTML='<div style="text-align:center;padding:40px;color:var(--text-dim)">Daten werden geladen...</div>';
+  await loadEmployees();await loadAssignments();
+  document.getElementById('auslBadge').textContent=employeesData.length;
+  if(auslView==='heatmap')renderHeatmap();
+  else if(auslView==='mitarbeiter')renderMitarbeiterView();
+  else renderProjektView();
+}
+
+function setAuslView(v,btn){auslView=v;document.querySelectorAll('#page-auslastung .view-toggle-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
+  if(v==='heatmap')renderHeatmap();else if(v==='mitarbeiter')renderMitarbeiterView();else renderProjektView()}
+
+function getUtilClass(u){if(u===0||u===null||u===undefined)return'util-0';if(u<=0.3)return'util-low';if(u<=0.6)return'util-mid';if(u<=0.9)return'util-high';if(u<=1)return'util-full';return'util-over'}
+function getUtilPercent(u){return u!==null&&u!==undefined?Math.round(u*100)+'%':'–'}
+
+function renderHeatmap(){
+  const c=document.getElementById('auslastungContent');
+  if(!employeesData.length){c.innerHTML='<div class="no-data">Keine Mitarbeiter gefunden.</div>';return}
+
+  // Get all unique months sorted
+  const months=[...new Set(assignmentsData.map(a=>a.month))].sort();
+  if(!months.length){c.innerHTML='<div class="no-data">Keine Auslastungsdaten vorhanden.</div>';return}
+
+  // Build lookup: empId -> month -> {project, utilization}
+  const lookup={};
+  assignmentsData.forEach(a=>{
+    if(!lookup[a.employee_id])lookup[a.employee_id]={};
+    lookup[a.employee_id][a.month]={project:a.project_name,utilization:parseFloat(a.utilization)||0};
+  });
+
+  // Calculate team totals per month
+  const totals={};
+  months.forEach(m=>{let sum=0;employeesData.forEach(e=>{const d=lookup[e.id]?.[m];if(d)sum+=d.utilization});totals[m]=sum});
+
+  let h='<div style="margin-bottom:16px"><span class="greeting" style="font-size:22px">Team-Auslastung</span>';
+  h+=`<span style="margin-left:16px;font-size:13px;color:var(--text-dim)">${employeesData.length} Mitarbeiter • ${months.length} Monate</span></div>`;
+
+  // Heatmap table
+  h+='<div style="overflow:auto;max-height:calc(100vh - 200px)"><table class="heatmap-table"><thead><tr><th class="name-col">Mitarbeiter</th>';
+  months.forEach(m=>{
+    const d=new Date(m+'T00:00:00');
+    const label=d.toLocaleDateString('de-DE',{month:'short',year:'2-digit'});
+    h+=`<th>${label}</th>`;
+  });
+  h+='</tr></thead><tbody>';
+
+  // Employee rows
+  employeesData.forEach(emp=>{
+    h+=`<tr><td class="name-cell" onclick="showEmployeeDetail('${emp.id}')">${emp.name}</td>`;
+    months.forEach(m=>{
+      const d=lookup[emp.id]?.[m];
+      if(d&&d.utilization>0){
+        h+=`<td class="${getUtilClass(d.utilization)}" title="${emp.name}: ${d.project} ${getUtilPercent(d.utilization)}">${d.project}<br>${getUtilPercent(d.utilization)}</td>`;
+      }else{
+        h+=`<td class="util-0" title="${emp.name}: Frei">–</td>`;
+      }
+    });
+    h+='</tr>';
+  });
+
+  // Team total row
+  h+='<tr style="border-top:2px solid var(--border-light)"><td class="name-cell" style="font-weight:700;color:var(--st-blue)">∑ Team</td>';
+  months.forEach(m=>{
+    const avg=totals[m]/employeesData.length;
+    h+=`<td class="${getUtilClass(avg)}" style="font-weight:700">${Math.round(totals[m]*10)/10}<br>${getUtilPercent(avg)}</td>`;
+  });
+  h+='</tr>';
+
+  h+='</tbody></table></div>';
+  c.innerHTML=h;
+}
+
+function showEmployeeDetail(empId){
+  auslView='mitarbeiter';
+  document.querySelectorAll('#page-auslastung .view-toggle-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('#page-auslastung .view-toggle-btn')[1].classList.add('active');
+  renderMitarbeiterView(empId);
+}
+
+function renderMitarbeiterView(highlightId){
+  const c=document.getElementById('auslastungContent');
+  const months=[...new Set(assignmentsData.map(a=>a.month))].sort();
+  const lookup={};
+  assignmentsData.forEach(a=>{if(!lookup[a.employee_id])lookup[a.employee_id]={};lookup[a.employee_id][a.month]={project:a.project_name,utilization:parseFloat(a.utilization)||0}});
+
+  let h='<div style="margin-bottom:16px"><span class="greeting" style="font-size:22px">Mitarbeiter-Ansicht</span></div>';
+
+  const emps=highlightId?employeesData.filter(e=>e.id===highlightId):employeesData;
+
+  emps.forEach(emp=>{
+    h+=`<div class="emp-detail"><h3>${emp.name}</h3>`;
+    // Calculate average utilization
+    let totalUtil=0,countMonths=0;
+    months.forEach(m=>{const d=lookup[emp.id]?.[m];if(d){totalUtil+=d.utilization;countMonths++}});
+    const avgUtil=countMonths>0?totalUtil/countMonths:0;
+    h+=`<div style="margin-bottom:12px;font-size:13px;color:var(--text-dim)">Durchschnittliche Auslastung: <strong style="color:var(--text)">${getUtilPercent(avgUtil)}</strong></div>`;
+    h+='<div class="emp-timeline">';
+    months.forEach(m=>{
+      const d=lookup[emp.id]?.[m];
+      const dt=new Date(m+'T00:00:00');
+      const label=dt.toLocaleDateString('de-DE',{month:'short',year:'2-digit'});
+      if(d&&d.utilization>0){
+        h+=`<div class="emp-month-block ${getUtilClass(d.utilization)}">${label}<br><strong>${d.project}</strong><br>${getUtilPercent(d.utilization)}</div>`;
+      }else{
+        h+=`<div class="emp-month-block util-0">${label}<br>–</div>`;
+      }
+    });
+    h+='</div></div>';
+  });
+
+  if(highlightId){
+    h+=`<button class="btn" onclick="renderMitarbeiterView()" style="margin-top:12px">← Alle Mitarbeiter anzeigen</button>`;
+  }
+  c.innerHTML=h;
+}
+
+function renderProjektView(){
+  const c=document.getElementById('auslastungContent');
+  const months=[...new Set(assignmentsData.map(a=>a.month))].sort();
+
+  // Group by project
+  const projectMap={};
+  assignmentsData.forEach(a=>{
+    if(!projectMap[a.project_name])projectMap[a.project_name]=[];
+    const empName=a.employees?a.employees.name:employeesData.find(e=>e.id===a.employee_id)?.name||'?';
+    projectMap[a.project_name].push({employee:empName,month:a.month,utilization:parseFloat(a.utilization)||0});
+  });
+
+  const projectNames=Object.keys(projectMap).sort();
+
+  let h='<div style="margin-bottom:16px"><span class="greeting" style="font-size:22px">Projekt-Ansicht</span>';
+  h+=`<span style="margin-left:16px;font-size:13px;color:var(--text-dim)">${projectNames.length} Projekte</span></div>`;
+
+  projectNames.forEach(proj=>{
+    const entries=projectMap[proj];
+    const empNames=[...new Set(entries.map(e=>e.employee))].sort();
+    const totalPT=entries.reduce((s,e)=>s+e.utilization,0);
+
+    h+=`<div class="emp-detail"><h3>${proj}</h3>`;
+    h+=`<div style="margin-bottom:8px;font-size:13px;color:var(--text-dim)">Mitarbeiter: <strong style="color:var(--text)">${empNames.join(', ')}</strong></div>`;
+    h+=`<div style="margin-bottom:12px;font-size:13px;color:var(--text-dim)">Gesamt-Personenmonate: <strong style="color:var(--text)">${Math.round(totalPT*10)/10}</strong></div>`;
+
+    // Mini timeline per employee
+    empNames.forEach(emp=>{
+      const empEntries=entries.filter(e=>e.employee===emp);
+      h+=`<div style="margin-top:6px;font-size:12px"><strong>${emp}:</strong> `;
+      empEntries.sort((a,b)=>a.month.localeCompare(b.month));
+      const firstM=new Date(empEntries[0].month+'T00:00:00').toLocaleDateString('de-DE',{month:'short',year:'2-digit'});
+      const lastM=new Date(empEntries[empEntries.length-1].month+'T00:00:00').toLocaleDateString('de-DE',{month:'short',year:'2-digit'});
+      const avgU=empEntries.reduce((s,e)=>s+e.utilization,0)/empEntries.length;
+      h+=`<span style="color:var(--text-dim)">${firstM} – ${lastM} | Ø ${getUtilPercent(avgU)}</span></div>`;
+    });
+    h+='</div>';
+  });
+
+  c.innerHTML=h;
+}
+
+async function openEmployeeModal(){
+  const name=prompt('Name des neuen Mitarbeiters:');
+  if(!name||!name.trim())return;
+  try{
+    const r=await fetch(SUPABASE_URL+'/rest/v1/employees',{method:'POST',headers:{...HEADERS,'Prefer':'return=representation'},body:JSON.stringify({name:name.trim()})});
+    if(!r.ok){const err=await r.json();toast('Fehler: '+(err.message||'Mitarbeiter existiert bereits'),'error');return}
+    toast(`"${name.trim()}" hinzugefügt`);loadAuslastung();
+  }catch(e){toast('Fehler beim Hinzufügen','error')}
+}
 
 // SIDEBAR TOGGLE
 function toggleSidebar(){const s=document.querySelector('.sidebar');s.classList.toggle('collapsed');const btn=document.getElementById('sidebarToggle');btn.textContent=s.classList.contains('collapsed')?'▶':'◀';localStorage.setItem('simplysales_sidebar',s.classList.contains('collapsed')?'collapsed':'expanded')}
